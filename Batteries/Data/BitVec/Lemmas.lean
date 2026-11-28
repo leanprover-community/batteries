@@ -17,6 +17,12 @@ namespace BitVec
 theorem ofNat_pow (w x n : Nat) : BitVec.ofNat w (x ^ n) = BitVec.ofNat w x ^ n := by
   rw [← toNat_inj, toNat_ofNat, toNat_pow, toNat_ofNat, Nat.pow_mod]
 
+@[simp] theorem append_inj_iff {a c : BitVec w} {b d : BitVec v} :
+    a ++ b = c ++ d ↔ a = c ∧ b = d := by
+  refine ⟨fun h => ⟨?_, ?_⟩, fun ⟨rfl, rfl⟩ => rfl⟩
+  · simpa [extractLsb'_append_eq_left] using congrArg (extractLsb' v w) h
+  · simpa [setWidth_append_eq_right] using congrArg (setWidth v) h
+
 @[simp] theorem toNat_ofFnLEAux (m : Nat) (f : Fin n → Bool) :
     (ofFnLEAux m f).toNat = Nat.ofBits f % 2 ^ m := by
   simp only [ofFnLEAux]
