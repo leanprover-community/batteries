@@ -20,7 +20,8 @@ namespace Array
 `as` in `[lo, hi]`. -/
 private structure QSortStab (lo hi : Nat) (as bs : Vector α n) : Prop where
   eq : ∀ k (h : k < n), k < lo ∨ hi < k → bs[k] = as[k]
-  mem : ∀ k (h : k < n), lo ≤ k → k ≤ hi → ∃ k', ∃ h' : k' < n, lo ≤ k' ∧ k' ≤ hi ∧ bs[k] = as[k']
+  mem : ∀ k (h : k < n), lo ≤ k → k ≤ hi →
+    ∃ k', ∃ h' : k' < n, lo ≤ k' ∧ k' ≤ hi ∧ bs[k] = as[k']
 
 private theorem QSortStab.refl (as : Vector α n) : QSortStab lo hi as as :=
   ⟨fun _ _ _ => rfl, fun k h h₁ h₂ => ⟨k, h, h₁, h₂, rfl⟩⟩
@@ -43,7 +44,8 @@ private theorem QSortStab.mono (h : QSortStab lo hi as bs) (hlo : lo' ≤ lo) (h
     · exact ⟨k, hk, h₁, h₂, h.eq k hk (by lia)⟩
 
 private theorem QSortStab.swap (as : Vector α n) (hi₁ : i < n) (hj₁ : j < n)
-    (hi' : lo ≤ i ∧ i ≤ hi) (hj' : lo ≤ j ∧ j ≤ hi) : QSortStab lo hi as (as.swap i j hi₁ hj₁) where
+    (hi' : lo ≤ i ∧ i ≤ hi) (hj' : lo ≤ j ∧ j ≤ hi) :
+    QSortStab lo hi as (as.swap i j hi₁ hj₁) where
   eq k h hk := by rw [Vector.getElem_swap]; grind
   mem k h h₁ h₂ := by
     rw [Vector.getElem_swap]
@@ -105,7 +107,8 @@ private theorem ite_swap_spec (c : Bool) (as : Vector α n) (hi₁ : i < n) (hj�
 
 private theorem qpartition_loop_start (lt : α → α → Bool) (as bs : Vector α n) (lo hi : Nat)
     (w : lo ≤ hi) (hhi : hi < n) (hp : bs.Perm as) (hs : QSortStab lo hi as bs)
-    (hex : (∀ a b, lt a b → ¬lt b a) → lo < hi → ∃ j, ∃ h : j < n, lo ≤ j ∧ j < hi ∧ ¬lt bs[j] bs[hi]) :
+    (hex : (∀ a b, lt a b → ¬lt b a) → lo < hi →
+      ∃ j, ∃ h : j < n, lo ≤ j ∧ j < hi ∧ ¬lt bs[j] bs[hi]) :
     let r := qpartition.loop lt lo hi hhi bs[hi] bs lo lo (Nat.le_refl _) (Nat.le_refl _) w
     r.2.Perm as ∧ QSortStab lo hi as r.2 ∧ ∃ hm : r.1.1 < n,
       (∀ j (h : j < n), lo ≤ j → j < r.1.1 → lt r.2[j] r.2[r.1.1]) ∧
@@ -143,7 +146,8 @@ private theorem qpartition_spec (lt : α → α → Bool)
   obtain ⟨p₂, s₂⟩ := ite_swap_spec (lt as₁[hi] as₁[lo]) as₁ hlo hhi hlo' hhi'
   generalize (if lt as₁[hi] as₁[lo] then _ else _) = as₂ at p₂ s₂
   have hmidn : (lo + hi) / 2 < n := by lia
-  obtain ⟨p₃, s₃⟩ := ite_swap_spec (lt as₂[(lo + hi) / 2] as₂[hi]) as₂ hmidn hhi hmid hhi'
+  obtain ⟨p₃, s₃⟩ :=
+    ite_swap_spec (lt as₂[(lo + hi) / 2] as₂[hi]) as₂ hmidn hhi hmid hhi'
   have e₃ := fun asymm => ite_swap_not_lt lt asymm as₂ hmidn hhi
   generalize (if lt as₂[(lo + hi) / 2] as₂[hi] then _ else _) = as₃ at p₃ s₃ e₃
   exact qpartition_loop_start lt as as₃ lo hi w hhi (p₃.trans (p₂.trans p₁))
@@ -226,7 +230,8 @@ public theorem getElem_qsort_of_lt_or_gt {xs : Array α} {lt : α → α → Boo
   · rfl
   · obtain ⟨-, s⟩ := qsort_sort_spec lt xs.toVector _ _ _ _ _
     rw [Vector.getElem_toArray]
-    by_cases hk' : k < min lo (xs.size - 1) ∨ max (min lo (xs.size - 1)) (min hi (xs.size - 1)) < k
+    by_cases hk' : k < min lo (xs.size - 1) ∨
+        max (min lo (xs.size - 1)) (min hi (xs.size - 1)) < k
     · simpa using s.eq k hk hk'
     · obtain ⟨k', hk'', h₁, h₂, e⟩ := s.mem k hk (by lia) (by lia)
       obtain rfl : k' = k := by lia
@@ -238,7 +243,8 @@ and its negation is transitive (`¬lt a b → ¬lt b c → ¬lt a c`).
 -/
 public theorem qsort_sorted {xs : Array α} {lt : α → α → Bool} {lo hi : Nat}
     (asymm : ∀ a b, lt a b → ¬lt b a) (trans : ∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c)
-    {i j : Nat} (hlo : lo ≤ i) (hij : i < j) (hj : j ≤ hi) (hj' : j < (xs.qsort lt lo hi).size) :
+    {i j : Nat} (hlo : lo ≤ i) (hij : i < j) (hj : j ≤ hi)
+    (hj' : j < (xs.qsort lt lo hi).size) :
     ¬lt (xs.qsort lt lo hi)[j] (xs.qsort lt lo hi)[i] := by
   simp only [size_qsort] at hj'
   unfold qsort
