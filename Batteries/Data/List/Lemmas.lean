@@ -3,207 +3,148 @@ Copyright (c) 2014 Parikshit Khanna. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, Mario Carneiro
 -/
+module
+
+public import Batteries.Data.List.Basic
+public import Batteries.Control.ForInStep.Basic
 import Batteries.Control.ForInStep.Lemmas
-import Batteries.Data.List.Basic
-import Batteries.Tactic.Init
-import Batteries.Tactic.Alias
+meta import Batteries.Tactic.Alias
+
+public section
 
 namespace List
 
-open Nat
+instance instNeZeroNatLengthCons {a : α} {l : List α} : NeZero (a :: l).length :=
+  ⟨Nat.succ_ne_zero _⟩
 
-/-! ### mem -/
+/-! ### isEmpty -/
 
-@[simp] theorem mem_toArray {a : α} {l : List α} : a ∈ l.toArray ↔ a ∈ l := by
-  simp [Array.mem_def]
+@[simp] theorem isEmpty_append {xs ys : List α} :
+    (xs ++ ys).isEmpty = (xs.isEmpty && ys.isEmpty) := by
+  cases xs <;> simp
+
+/-! ### count -/
+
+theorem count_getElem_take_succ [BEq α] [EquivBEq α] {xs : List α}
+    {i : Nat} {hi} : (xs.take (i + 1)).count xs[i] = (xs.take i).count xs[i] + 1 := by
+  grind [take_append_getElem]
+
+theorem count_getElem_take_lt_count [BEq α] [EquivBEq α] {xs : List α}
+    {i : Nat} {hi} : (xs.take i).count (xs[i]'hi) < xs.count xs[i] :=
+  Nat.lt_of_succ_le (Nat.le_trans (Nat.le_of_eq count_getElem_take_succ.symm) <|
+    (take_sublist _ _).count_le _)
+
+/-! ### any -/
+
+theorem any_congr_mem {xs : List α} {p q : α → Bool} (h : ∀ a ∈ xs, p a = q a) :
+    xs.any p = xs.any q := by
+  induction xs with grind
+
+/-! ### zip -/
+
+attribute [grind =] zip_nil_left zip_nil_right zip_cons_cons
+
+/-! ### zipIdx -/
+
+attribute [grind =] zipIdx_nil zipIdx_cons
+
+theorem find?_zipIdx {xs : List α} {p : α → Bool} {k : Nat} :
+    (xs.zipIdx k).find? (fun ⟨x, _⟩ => p x) =
+      (xs.findIdx? p).bind fun i => xs[i]?.map (·, i + k) := by
+  induction xs generalizing k with
+  | nil => rfl
+  | cons a xs ih =>
+    simp only [zipIdx_cons, find?_cons, findIdx?_cons, ih]
+    cases p a
+    · cases xs.findIdx? p <;> simp [Nat.add_assoc, Nat.add_comm 1]
+    · simp
 
 /-! ### next? -/
 
-@[simp] theorem next?_nil : @next? α [] = none := rfl
-@[simp] theorem next?_cons (a l) : @next? α (a :: l) = some (a, l) := rfl
+@[simp, grind =] theorem next?_nil : @next? α [] = none := rfl
+@[simp, grind =] theorem next?_cons (a l) : @next? α (a :: l) = some (a, l) := rfl
 
-/-! ### get? -/
+/-! ### dropLast -/
 
-@[deprecated getElem_eq_iff (since := "2024-06-12")]
-theorem get_eq_iff : List.get l n = x ↔ l.get? n.1 = some x := by
-  simp
-
-@[deprecated getElem?_inj (since := "2024-06-12")]
-theorem get?_inj
-    (h₀ : i < xs.length) (h₁ : Nodup xs) (h₂ : xs.get? i = xs.get? j) : i = j := by
-  apply getElem?_inj h₀ h₁
-  simp_all
-
-/-! ### modifyNth -/
-
-@[simp] theorem modifyNth_nil (f : α → α) (n) : [].modifyNth f n = [] := by cases n <;> rfl
-
-@[simp] theorem modifyNth_zero_cons (f : α → α) (a : α) (l : List α) :
-    (a :: l).modifyNth f 0 = f a :: l := rfl
-
-@[simp] theorem modifyNth_succ_cons (f : α → α) (a : α) (l : List α) (n) :
-    (a :: l).modifyNth f (n + 1) = a :: l.modifyNth f n := by rfl
-
-theorem modifyNthTail_id : ∀ n (l : List α), l.modifyNthTail id n = l
-  | 0, _ => rfl
-  | _+1, [] => rfl
-  | n+1, a :: l => congrArg (cons a) (modifyNthTail_id n l)
-
-theorem eraseIdx_eq_modifyNthTail : ∀ n (l : List α), eraseIdx l n = modifyNthTail tail n l
-  | 0, l => by cases l <;> rfl
-  | n+1, [] => rfl
-  | n+1, a :: l => congrArg (cons _) (eraseIdx_eq_modifyNthTail _ _)
-
-@[deprecated (since := "2024-05-06")] alias removeNth_eq_nth_tail := eraseIdx_eq_modifyNthTail
-
-theorem getElem?_modifyNth (f : α → α) :
-    ∀ n (l : List α) m, (modifyNth f n l)[m]? = (fun a => if n = m then f a else a) <$> l[m]?
-  | n, l, 0 => by cases l <;> cases n <;> simp
-  | n, [], _+1 => by cases n <;> rfl
-  | 0, _ :: l, m+1 => by cases h : l[m]? <;> simp [h, modifyNth, m.succ_ne_zero.symm]
-  | n+1, a :: l, m+1 => by
-    simp only [modifyNth_succ_cons, getElem?_cons_succ, Nat.reduceEqDiff, Option.map_eq_map]
-    refine (getElem?_modifyNth f n l m).trans ?_
-    cases h' : l[m]? <;> by_cases h : n = m <;>
-      simp [h, if_pos, if_neg, Option.map, mt Nat.succ.inj, not_false_iff, h']
-
-@[deprecated getElem?_modifyNth (since := "2024-06-12")]
-theorem get?_modifyNth (f : α → α) (n) (l : List α) (m) :
-    (modifyNth f n l).get? m = (fun a => if n = m then f a else a) <$> l.get? m := by
-  simp [getElem?_modifyNth]
-
-theorem modifyNthTail_length (f : List α → List α) (H : ∀ l, length (f l) = length l) :
-    ∀ n l, length (modifyNthTail f n l) = length l
-  | 0, _ => H _
-  | _+1, [] => rfl
-  | _+1, _ :: _ => congrArg (·+1) (modifyNthTail_length _ H _ _)
-
-theorem modifyNthTail_add (f : List α → List α) (n) (l₁ l₂ : List α) :
-    modifyNthTail f (l₁.length + n) (l₁ ++ l₂) = l₁ ++ modifyNthTail f n l₂ := by
-  induction l₁ <;> simp [*, Nat.succ_add]
-
-theorem exists_of_modifyNthTail (f : List α → List α) {n} {l : List α} (h : n ≤ l.length) :
-    ∃ l₁ l₂, l = l₁ ++ l₂ ∧ l₁.length = n ∧ modifyNthTail f n l = l₁ ++ f l₂ :=
-  have ⟨_, _, eq, hl⟩ : ∃ l₁ l₂, l = l₁ ++ l₂ ∧ l₁.length = n :=
-    ⟨_, _, (take_append_drop n l).symm, length_take_of_le h⟩
-  ⟨_, _, eq, hl, hl ▸ eq ▸ modifyNthTail_add (n := 0) ..⟩
-
-@[simp] theorem modify_get?_length (f : α → α) : ∀ n l, length (modifyNth f n l) = length l :=
-  modifyNthTail_length _ fun l => by cases l <;> rfl
-
-@[simp] theorem getElem?_modifyNth_eq (f : α → α) (n) (l : List α) :
-    (modifyNth f n l)[n]? = f <$> l[n]? := by
-  simp only [getElem?_modifyNth, if_pos]
-
-@[deprecated getElem?_modifyNth_eq (since := "2024-06-12")]
-theorem get?_modifyNth_eq (f : α → α) (n) (l : List α) :
-    (modifyNth f n l).get? n = f <$> l.get? n := by
-  simp [getElem?_modifyNth_eq]
-
-@[simp] theorem getElem?_modifyNth_ne (f : α → α) {m n} (l : List α) (h : m ≠ n) :
-    (modifyNth f m l)[n]? = l[n]? := by
-  simp only [getElem?_modifyNth, if_neg h, id_map']
-
-@[deprecated getElem?_modifyNth_ne (since := "2024-06-12")]
-theorem get?_modifyNth_ne (f : α → α) {m n} (l : List α) (h : m ≠ n) :
-    (modifyNth f m l).get? n = l.get? n := by
-  simp [h]
-
-theorem exists_of_modifyNth (f : α → α) {n} {l : List α} (h : n < l.length) :
-    ∃ l₁ a l₂, l = l₁ ++ a :: l₂ ∧ l₁.length = n ∧ modifyNth f n l = l₁ ++ f a :: l₂ :=
-  match exists_of_modifyNthTail _ (Nat.le_of_lt h) with
-  | ⟨_, _::_, eq, hl, H⟩ => ⟨_, _, _, eq, hl, H⟩
-  | ⟨_, [], eq, hl, _⟩ => nomatch Nat.ne_of_gt h (eq ▸ append_nil _ ▸ hl)
-
-theorem modifyNthTail_eq_take_drop (f : List α → List α) (H : f [] = []) :
-    ∀ n l, modifyNthTail f n l = take n l ++ f (drop n l)
-  | 0, _ => rfl
-  | _ + 1, [] => H.symm
-  | n + 1, b :: l => congrArg (cons b) (modifyNthTail_eq_take_drop f H n l)
-
-theorem modifyNth_eq_take_drop (f : α → α) :
-    ∀ n l, modifyNth f n l = take n l ++ modifyHead f (drop n l) :=
-  modifyNthTail_eq_take_drop _ rfl
-
-theorem modifyNth_eq_take_cons_drop (f : α → α) {n l} (h : n < length l) :
-    modifyNth f n l = take n l ++ f l[n] :: drop (n + 1) l := by
-  rw [modifyNth_eq_take_drop, drop_eq_getElem_cons h]; rfl
+theorem dropLast_eq_eraseIdx {xs : List α} {i : Nat} (last_idx : i + 1 = xs.length) :
+    xs.dropLast = List.eraseIdx xs i := by
+  ext
+  grind
 
 /-! ### set -/
 
-theorem set_eq_modifyNth (a : α) : ∀ n (l : List α), set l n a = modifyNth (fun _ => a) n l
+theorem set_eq_modify (a : α) : ∀ n (l : List α), l.set n a = l.modify n (fun _ => a)
   | 0, l => by cases l <;> rfl
-  | n+1, [] => rfl
-  | n+1, b :: l => congrArg (cons _) (set_eq_modifyNth _ _ _)
+  | _+1, [] => rfl
+  | _+1, _ :: _ => congrArg (cons _) (set_eq_modify _ _ _)
 
 theorem set_eq_take_cons_drop (a : α) {n l} (h : n < length l) :
     set l n a = take n l ++ a :: drop (n + 1) l := by
-  rw [set_eq_modifyNth, modifyNth_eq_take_cons_drop _ h]
+  rw [set_eq_modify, modify_eq_take_cons_drop h]
 
-theorem modifyNth_eq_set_get? (f : α → α) :
-    ∀ n (l : List α), l.modifyNth f n = ((fun a => l.set n (f a)) <$> l.get? n).getD l
-  | 0, l => by cases l <;> rfl
-  | n+1, [] => rfl
+theorem modify_eq_set_getElem? (f : α → α) :
+    ∀ n (l : List α), l.modify n f = ((fun a => l.set n (f a)) <$> l[n]?).getD l
+  | 0, l => by cases l <;> simp
+  | _+1, [] => rfl
   | n+1, b :: l =>
-    (congrArg (cons _) (modifyNth_eq_set_get? ..)).trans <| by cases h : l[n]? <;> simp [h]
+    (congrArg (cons _) (modify_eq_set_getElem? ..)).trans <| by cases h : l[n]? <;> simp [h]
 
-theorem modifyNth_eq_set_get (f : α → α) {n} {l : List α} (h) :
-    l.modifyNth f n = l.set n (f (l.get ⟨n, h⟩)) := by
-  rw [modifyNth_eq_set_get?, get?_eq_get h]; rfl
-
--- The naming of `exists_of_set'` and `exists_of_set` have been swapped.
--- If no one complains, we will remove this version later.
-@[deprecated exists_of_set (since := "2024-07-04")]
-theorem exists_of_set' {l : List α} (h : n < l.length) :
-    ∃ l₁ a l₂, l = l₁ ++ a :: l₂ ∧ l₁.length = n ∧ l.set n a' = l₁ ++ a' :: l₂ := by
-  rw [set_eq_modifyNth]; exact exists_of_modifyNth _ h
-
-@[deprecated getElem?_set_eq' (since := "2024-06-12")]
-theorem get?_set_eq (a : α) (n) (l : List α) : (set l n a).get? n = (fun _ => a) <$> l.get? n := by
-  simp
+theorem modify_eq_set_get (f : α → α) {n} {l : List α} (h) :
+    l.modify n f = l.set n (f (l.get ⟨n, h⟩)) := by
+  rw [modify_eq_set_getElem?, getElem?_eq_getElem h]; rfl
 
 theorem getElem?_set_eq_of_lt (a : α) {n} {l : List α} (h : n < length l) :
-    (set l n a)[n]? = some a := by rw [getElem?_set_eq', getElem?_eq_getElem h]; rfl
+    (set l n a)[n]? = some a := by rw [getElem?_set_self', getElem?_eq_getElem h]; rfl
 
-@[deprecated getElem?_set_eq_of_lt (since := "2024-06-12")]
-theorem get?_set_eq_of_lt (a : α) {n} {l : List α} (h : n < length l) :
-    (set l n a).get? n = some a := by
-  rw [get?_eq_getElem?, getElem?_set_eq', getElem?_eq_getElem h]; rfl
-
-@[deprecated getElem?_set_ne (since := "2024-06-12")]
-theorem get?_set_ne (a : α) {m n} (l : List α) (h : m ≠ n) : (set l m a).get? n = l.get? n := by
-  simp [h]
-
-@[deprecated getElem?_set (since := "2024-06-12")]
-theorem get?_set (a : α) {m n} (l : List α) :
-    (set l m a).get? n = if m = n then (fun _ => a) <$> l.get? n else l.get? n := by
-  simp [getElem?_set']
-
-theorem get?_set_of_lt (a : α) {m n} (l : List α) (h : n < length l) :
-    (set l m a).get? n = if m = n then some a else l.get? n := by
+theorem getElem?_set_of_lt (a : α) {m n} (l : List α) (h : n < length l) :
+    (set l m a)[n]? = if m = n then some a else l[n]? := by
   simp [getElem?_set', getElem?_eq_getElem h]
 
-theorem get?_set_of_lt' (a : α) {m n} (l : List α) (h : m < length l) :
-    (set l m a).get? n = if m = n then some a else l.get? n := by
-  simp [getElem?_set]; split <;> subst_vars <;> simp [*, getElem?_eq_getElem h]
+theorem getElem?_set_of_lt' (a : α) {m n} (l : List α) (h : m < length l) :
+    (set l m a)[n]? = if m = n then some a else l[n]? := by
+  simp [getElem?_set]; split <;> subst_vars <;> simp [*]
 
-@[deprecated (since := "2024-05-06")] alias length_removeNth := length_eraseIdx
+/-! ### tail -/
+
+theorem length_tail_add_one (l : List α) (h : 0 < length l) :
+    (length (tail l)) + 1 = length l := by grind
 
 /-! ### eraseP -/
 
 @[simp] theorem extractP_eq_find?_eraseP
     (l : List α) : extractP p l = (find? p l, eraseP p l) := by
-  let rec go (acc) : ∀ xs, l = acc.data ++ xs →
-    extractP.go p l xs acc = (xs.find? p, acc.data ++ xs.eraseP p)
-  | [] => fun h => by simp [extractP.go, find?, eraseP, h]
-  | x::xs => by
-    simp [extractP.go, find?, eraseP]; cases p x <;> simp
-    · intro h; rw [go _ xs]; {simp}; simp [h]
-  exact go #[] _ rfl
+  suffices ∀ (acc) (xs) (h : l = acc.toList ++ xs),
+      extractP.go p l xs acc = (xs.find? p, acc.toList ++ xs.eraseP p) from this #[] _  rfl
+  intros
+  fun_induction extractP.go with grind
 
 /-! ### erase -/
 
-@[deprecated (since := "2024-04-22")] alias sublist.erase := Sublist.erase
+theorem erase_eq_self_iff_forall_bne [BEq α] (a : α) (xs : List α) :
+    xs.erase a = xs ↔ ∀ (x : α), x ∈ xs → ¬x == a := by
+  rw [erase_eq_eraseP', eraseP_eq_self_iff]
+
+/-! ### removeAll -/
+
+theorem removeAll_notin {α} [DecidableEq α] (xs ys : List α) {y : α} (hy : y ∈ ys) :
+   y ∉ List.removeAll xs ys := by
+     simp [List.removeAll]
+     intro h
+     exact hy
+
+theorem removeAll_cons_notin {α} [DecidableEq α] (xs ys : List α) (y : α) :
+   y ∉ List.removeAll xs (y :: ys) := by
+  induction xs
+  case nil =>
+    simp [List.removeAll]
+  case cons x xs ih =>
+    simp [List.removeAll]
+
+theorem removeAll_cons_notin_rest {α} [DecidableEq α] (xs ys : List α) (y : α) :
+  ∀ y' ∈ ys, y' ∉ List.removeAll xs (y :: ys) := by
+    simp [List.removeAll]
+    intro y' hy'ys hy'xs hy'y
+    exact hy'ys
 
 /-! ### replaceF -/
 
@@ -216,20 +157,20 @@ theorem replaceF_cons (a : α) (l : List α) :
 
 theorem replaceF_cons_of_some {l : List α} (p) (h : p a = some a') :
     (a :: l).replaceF p = a' :: l := by
-  simp [replaceF_cons, h]
+  simp [h]
 
 theorem replaceF_cons_of_none {l : List α} (p) (h : p a = none) :
-    (a :: l).replaceF p = a :: l.replaceF p := by simp [replaceF_cons, h]
+    (a :: l).replaceF p = a :: l.replaceF p := by simp [h]
 
 theorem replaceF_of_forall_none {l : List α} (h : ∀ a, a ∈ l → p a = none) : l.replaceF p = l := by
   induction l with
   | nil => rfl
   | cons _ _ ih => simp [h _ (.head ..), ih (forall_mem_cons.1 h).2]
 
-theorem exists_of_replaceF : ∀ {l : List α} {a a'} (al : a ∈ l) (pa : p a = some a'),
+theorem exists_of_replaceF : ∀ {l : List α} {a a'} (_ : a ∈ l) (_ : p a = some a'),
     ∃ a a' l₁ l₂,
       (∀ b ∈ l₁, p b = none) ∧ p a = some a' ∧ l = l₁ ++ a :: l₂ ∧ l.replaceF p = l₁ ++ a' :: l₂
-  | b :: l, a, a', al, pa =>
+  | b :: l, _, _, al, pa =>
     match pb : p b with
     | some b' => ⟨b, b', [], l, forall_mem_nil _, pb, by simp [pb]⟩
     | none =>
@@ -278,7 +219,7 @@ theorem disjoint_of_disjoint_cons_left {l₁ l₂} : Disjoint (a :: l₁) l₂ �
 theorem disjoint_of_disjoint_cons_right {l₁ l₂} : Disjoint l₁ (a :: l₂) → Disjoint l₁ l₂ :=
   disjoint_of_subset_right (subset_cons_self _ _)
 
-@[simp] theorem disjoint_nil_left (l : List α) : Disjoint [] l := fun a => (not_mem_nil a).elim
+@[simp] theorem disjoint_nil_left (l : List α) : Disjoint [] l := fun _ => not_mem_nil.elim
 
 @[simp] theorem disjoint_nil_right (l : List α) : Disjoint l [] := by
   rw [disjoint_comm]; exact disjoint_nil_left _
@@ -320,12 +261,12 @@ variable [BEq α]
 
 theorem union_def (l₁ l₂ : List α)  : l₁ ∪ l₂ = foldr .insert l₂ l₁ := rfl
 
-@[simp] theorem nil_union (l : List α) : nil ∪ l = l := by simp [List.union_def, foldr]
+@[simp, grind =] theorem nil_union (l : List α) : nil ∪ l = l := by simp [List.union_def, foldr]
 
-@[simp] theorem cons_union (a : α) (l₁ l₂ : List α) :
+@[simp, grind =] theorem cons_union (a : α) (l₁ l₂ : List α) :
     (a :: l₁) ∪ l₂ = (l₁ ∪ l₂).insert a := by simp [List.union_def, foldr]
 
-@[simp] theorem mem_union_iff [LawfulBEq α] {x : α} {l₁ l₂ : List α} :
+@[simp, grind =] theorem mem_union_iff [LawfulBEq α] {x : α} {l₁ l₂ : List α} :
     x ∈ l₁ ∪ l₂ ↔ x ∈ l₁ ∨ x ∈ l₂ := by induction l₁ <;> simp [*, or_assoc]
 
 end union
@@ -334,7 +275,7 @@ end union
 
 theorem inter_def [BEq α] (l₁ l₂ : List α)  : l₁ ∩ l₂ = filter (elem · l₂) l₁ := rfl
 
-@[simp] theorem mem_inter_iff [BEq α] [LawfulBEq α] {x : α} {l₁ l₂ : List α} :
+@[simp, grind =] theorem mem_inter_iff [BEq α] [LawfulBEq α] {x : α} {l₁ l₂ : List α} :
     x ∈ l₁ ∩ l₂ ↔ x ∈ l₁ ∧ x ∈ l₂ := by
   cases l₁ <;> simp [List.inter_def, mem_filter]
 
@@ -344,16 +285,67 @@ theorem inter_def [BEq α] (l₁ l₂ : List α)  : l₁ ∩ l₂ = filter (elem
 @[simp]
 theorem pair_mem_product {xs : List α} {ys : List β} {x : α} {y : β} :
     (x, y) ∈ product xs ys ↔ x ∈ xs ∧ y ∈ ys := by
-  simp only [product, and_imp, mem_map, Prod.mk.injEq,
-    exists_eq_right_right, mem_bind, iff_self]
+  simp only [product, mem_map, Prod.mk.injEq,
+    exists_eq_right_right, mem_flatMap, iff_self]
 
 /-! ### monadic operations -/
 
 theorem forIn_eq_bindList [Monad m] [LawfulMonad m]
     (f : α → β → m (ForInStep β)) (l : List α) (init : β) :
     forIn l init f = ForInStep.run <$> (ForInStep.yield init).bindList f l := by
-  induction l generalizing init <;> simp [*, map_eq_pure_bind]
+  induction l generalizing init <;> simp [*]
   congr; ext (b | b) <;> simp
+
+theorem mapM_eq_ok_iff_forall₂ {f : α → Except ε β} {l : List α} {bs : List β} :
+    l.mapM f = .ok bs ↔ Forall₂ (fun a b => f a = .ok b) l bs := by
+  induction l generalizing bs <;> simp [pure, Except.pure, bind, Except.bind] <;> grind [Forall₂]
+
+theorem exists_mapM_eq_ok_iff {f : α → Except ε β} {l : List α} :
+    (∃ bs, l.mapM f = .ok bs) ↔ ∀ a ∈ l, ∃ b, f a = .ok b := by
+  induction l <;> simp [pure, Except.pure, bind, Except.bind] <;> grind
+
+/-- `mapM f` fails with `e` iff some element `a` fails with `e` and every element before it
+succeeds; `a` is the first failing element, since `mapM` stops at the first error. -/
+theorem mapM_eq_error_iff {f : α → Except ε β} {l : List α} {e : ε} :
+    l.mapM f = .error e ↔
+      ∃ l₁ a l₂, l = l₁ ++ a :: l₂ ∧ (∀ x ∈ l₁, ∃ b, f x = .ok b) ∧ f a = .error e := by
+  induction l with
+  | nil => simp [pure, Except.pure]
+  | cons a l ih =>
+    cases ha : f a <;> cases hl : l.mapM f <;>
+      simp [ha, hl, bind, Except.bind, pure, Except.pure, cons_eq_append_iff, exists_or,
+        or_and_right, and_assoc] at ih ⊢ <;>
+      grind [mem_cons_self]
+
+theorem mapM_eq_some_iff_forall₂ {f : α → Option β} {l : List α} {bs : List β} :
+    l.mapM f = some bs ↔ Forall₂ (fun a b => f a = some b) l bs := by
+  induction l generalizing bs <;> simp [Option.bind_eq_some_iff] <;> grind [Forall₂]
+
+theorem exists_mapM_eq_some_iff {f : α → Option β} {l : List α} :
+    (∃ bs, l.mapM f = some bs) ↔ ∀ a ∈ l, ∃ b, f a = some b := by
+  induction l <;> simp [Option.bind_eq_some_iff] <;> grind
+
+@[simp] theorem isSome_mapM {f : α → Option β} {l : List α} :
+    (l.mapM f).isSome ↔ ∀ a ∈ l, (f a).isSome := by
+  simp [Option.isSome_iff_exists, exists_mapM_eq_some_iff]
+
+@[simp] theorem mapM_eq_none_iff {f : α → Option β} {l : List α} :
+    l.mapM f = none ↔ ∃ a ∈ l, f a = none := by
+  rw [← Option.not_isSome_iff_eq_none, isSome_mapM]; simp
+
+theorem allSome_eq_some_iff_forall₂ {l : List (Option α)} {as : List α} :
+    l.allSome = some as ↔ Forall₂ (fun o a => o = some a) l as :=
+  mapM_eq_some_iff_forall₂
+
+theorem exists_allSome_eq_some_iff {l : List (Option α)} :
+    (∃ as, l.allSome = some as) ↔ ∀ o ∈ l, ∃ a, o = some a :=
+  exists_mapM_eq_some_iff
+
+@[simp] theorem isSome_allSome {l : List (Option α)} : l.allSome.isSome ↔ ∀ o ∈ l, o.isSome :=
+  isSome_mapM
+
+@[simp] theorem allSome_eq_none_iff {l : List (Option α)} : l.allSome = none ↔ none ∈ l := by
+  simp [allSome, mapM_eq_none_iff]
 
 /-! ### diff -/
 
@@ -388,10 +380,10 @@ theorem cons_diff (a : α) (l₁ l₂ : List α) :
       simp[*]
 
 theorem cons_diff_of_mem {a : α} {l₂ : List α} (h : a ∈ l₂) (l₁ : List α) :
-    (a :: l₁).diff l₂ = l₁.diff (l₂.erase a) := by rw [cons_diff, if_pos h]
+    (a :: l₁).diff l₂ = l₁.diff (l₂.erase a) := by rw [cons_diff, ite_eq_left h]
 
 theorem cons_diff_of_not_mem {a : α} {l₂ : List α} (h : a ∉ l₂) (l₁ : List α) :
-    (a :: l₁).diff l₂ = a :: l₁.diff l₂ := by rw [cons_diff, if_neg h]
+    (a :: l₁).diff l₂ = a :: l₁.diff l₂ := by rw [cons_diff, ite_eq_right h]
 
 theorem diff_eq_foldl : ∀ l₁ l₂ : List α, l₁.diff l₂ = foldl List.erase l₁ l₂
   | _, [] => rfl
@@ -422,7 +414,7 @@ theorem Sublist.diff_right : ∀ {l₁ l₂ l₃ : List α}, l₁ <+ l₂ → l�
 
 theorem Sublist.erase_diff_erase_sublist {a : α} :
     ∀ {l₁ l₂ : List α}, l₁ <+ l₂ → (l₂.erase a).diff (l₁.erase a) <+ l₂.diff l₁
-  | [], l₂, _ => erase_sublist _ _
+  | [], _, _ => erase_sublist
   | b :: l₁, l₂, h => by
     if heq : b = a then
       simp [heq]
@@ -437,213 +429,1102 @@ end Diff
 theorem disjoint_take_drop : ∀ {l : List α}, l.Nodup → m ≤ n → Disjoint (l.take m) (l.drop n)
   | [], _, _ => by simp
   | x :: xs, hl, h => by
-    cases m <;> cases n <;> simp only [disjoint_cons_left, drop, not_mem_nil, disjoint_nil_left,
-      take, not_false_eq_true, and_self]
+    cases m <;> cases n <;> simp only [disjoint_cons_left, drop, disjoint_nil_left,
+      take]
     · case succ.zero => cases h
     · cases hl with | cons h₀ h₁ =>
       refine ⟨fun h => h₀ _ (mem_of_mem_drop h) rfl, ?_⟩
       exact disjoint_take_drop h₁ (Nat.le_of_succ_le_succ h)
 
-/-! ### Chain -/
+/-! ### Pairwise -/
 
-attribute [simp] Chain.nil
+attribute [simp, grind ←] Pairwise.nil
 
-@[simp]
-theorem chain_cons {a b : α} {l : List α} : Chain R a (b :: l) ↔ R a b ∧ Chain R b l :=
-  ⟨fun p => by cases p with | cons n p => exact ⟨n, p⟩,
-   fun ⟨n, p⟩ => p.cons n⟩
+@[grind =] theorem pairwise_cons_cons :
+    Pairwise R (a :: b :: l) ↔ R a b ∧ Pairwise R (a :: l) ∧ Pairwise R (b :: l) := by
+  grind [pairwise_cons]
 
-theorem rel_of_chain_cons {a b : α} {l : List α} (p : Chain R a (b :: l)) : R a b :=
-  (chain_cons.1 p).1
+@[grind →] protected theorem Pairwise.isChain (p : Pairwise R l) : IsChain R l := by
+  induction p <;> grind [cases List]
 
-theorem chain_of_chain_cons {a b : α} {l : List α} (p : Chain R a (b :: l)) : Chain R b l :=
-  (chain_cons.1 p).2
+/-! ### IsChain -/
 
-theorem Chain.imp' {R S : α → α → Prop} (HRS : ∀ ⦃a b⦄, R a b → S a b) {a b : α}
-    (Hab : ∀ ⦃c⦄, R a c → S b c) {l : List α} (p : Chain R a l) : Chain S b l := by
-  induction p generalizing b with
-  | nil => constructor
-  | cons r _ ih =>
-    constructor
-    · exact Hab r
-    · exact ih (@HRS _)
+theorem rel_of_isChain_cons_cons (p : IsChain R (a :: b :: l)) : R a b :=
+  (isChain_cons_cons.1 p).1
 
-theorem Chain.imp {R S : α → α → Prop} (H : ∀ a b, R a b → S a b) {a : α} {l : List α}
-    (p : Chain R a l) : Chain S a l :=
-  p.imp' H (H a)
+alias IsChain.rel := rel_of_isChain_cons_cons
 
-protected theorem Pairwise.chain (p : Pairwise R (a :: l)) : Chain R a l := by
-  let ⟨r, p'⟩ := pairwise_cons.1 p; clear p
-  induction p' generalizing a with
-  | nil => exact Chain.nil
-  | @cons b l r' _ IH =>
-    simp only [chain_cons, forall_mem_cons] at r
-    exact chain_cons.2 ⟨r.1, IH r'⟩
+theorem isChain_of_isChain_cons (p : IsChain R (b :: l)) : IsChain R l := by grind [cases List]
+
+alias IsChain.of_cons := isChain_of_isChain_cons
+
+@[deprecated IsChain.of_cons +typeChanged (since := "2026-02-10")]
+theorem isChain_cons_of_isChain_cons_cons : IsChain R (a :: b :: l) →
+    IsChain R (b :: l) := IsChain.of_cons
+
+@[deprecated IsChain.of_cons +typeChanged (since := "2026-02-10")]
+theorem isChain_of_isChain_cons_cons : IsChain R (a :: b :: l) →
+    IsChain R l := IsChain.of_cons ∘ IsChain.of_cons
+
+@[grind =>]
+theorem IsChain.imp (H : ∀ ⦃a b : α⦄, R a b → S a b)
+    (p : IsChain R l) : IsChain S l := by induction p with grind
+
+theorem IsChain.cons_of_imp (h : ∀ c, R a c → R b c) :
+    IsChain R (a :: l) → IsChain R (b :: l) := by grind [cases List]
+
+@[deprecated (since := "2026-02-10")]
+alias IsChain.cons_of_imp_of_cons := IsChain.cons_of_imp
+
+theorem IsChain.cons_of_imp_of_imp (HRS : ∀ ⦃a b : α⦄, R a b → S a b)
+    (Hab : ∀ ⦃c⦄, R a c → S b c) (h : IsChain R (a :: l)) : IsChain S (b :: l) := by
+  grind [cases List]
+
+theorem isChain_iff_pairwise [Trans R R R] : IsChain R l ↔ Pairwise R l := by
+  induction l with | nil => grind | cons a l IH => cases l with | nil => grind | cons b l =>
+  simp only [isChain_cons_cons, IH, pairwise_cons, mem_cons, forall_eq_or_imp, and_congr_left_iff,
+    iff_self_and, and_imp]
+  exact flip <| fun _ => flip (Trans.trans · <| · · ·)
+
+@[grind →] protected theorem IsChain.pairwise [Trans R R R] (c : IsChain R l) :
+    Pairwise R l := isChain_iff_pairwise.mp c
+
+theorem isChain_iff_getElem {l : List α} :
+    IsChain R l ↔ ∀ (i : Nat) (_hi : i + 1 < l.length), R l[i] l[i + 1] := by
+  induction l with | nil => grind | cons a l IH => cases l with | nil => grind | cons b l =>
+  simp [IH, Nat.forall_lt_succ_left']
+
+theorem IsChain.getElem {l : List α} (c : IsChain R l) (i : Nat) (hi : i + 1 < l.length) :
+    R l[i] l[i + 1] := isChain_iff_getElem.mp c _ _
 
 /-! ### range', range -/
 
-theorem chain_succ_range' : ∀ s n step : Nat,
-    Chain (fun a b => b = a + step) s (range' (s + step) n step)
-  | _, 0, _ => Chain.nil
-  | s, n + 1, step => (chain_succ_range' (s + step) n step).cons rfl
+theorem isChain_range' (s : Nat) : ∀ n step : Nat,
+    IsChain (fun a b => b = a + step) (range' s n step)
+  | 0, _ => .nil
+  | 1, _ => .singleton _
+  | n + 2, step => (isChain_range' (s + step) (n + 1) step).cons_cons rfl
 
-theorem chain_lt_range' (s n : Nat) {step} (h : 0 < step) :
-    Chain (· < ·) s (range' (s + step) n step) :=
-  (chain_succ_range' s n step).imp fun _ _ e => e.symm ▸ Nat.lt_add_of_pos_right h
+theorem isChain_lt_range' (s n : Nat) (h : 0 < step) :
+    IsChain (· < ·) (range' s n step) :=
+  (isChain_range' s n step).imp fun | _, _, rfl => Nat.lt_add_of_pos_right h
 
-@[deprecated getElem?_range' (since := "2024-06-12")]
-theorem get?_range' (s step) {m n : Nat} (h : m < n) :
-    get? (range' s n step) m = some (s + step * m) := by
-  simp [h]
-
-@[deprecated getElem_range' (since := "2024-06-12")]
-theorem get_range' {n m step} (i) (H : i < (range' n m step).length) :
-    get (range' n m step) ⟨i, H⟩ = n + step * i := by
-  simp
-
-@[deprecated getElem?_range (since := "2024-06-12")]
-theorem get?_range {m n : Nat} (h : m < n) : get? (range n) m = some m := by
-  simp [getElem?_range, h]
-
-@[deprecated getElem_range (since := "2024-06-12")]
-theorem get_range {n} (i) (H : i < (range n).length) : get (range n) ⟨i, H⟩ = i := by
-  simp
-
-/-! ### indexOf and indexesOf -/
-
-theorem foldrIdx_start :
-    (xs : List α).foldrIdx f i s = (xs : List α).foldrIdx (fun i => f (i + s)) i := by
-  induction xs generalizing f i s with
-  | nil => rfl
-  | cons h t ih =>
-    dsimp [foldrIdx]
-    simp only [@ih f]
-    simp only [@ih (fun i => f (i + s))]
-    simp [Nat.add_assoc, Nat.add_comm 1 s]
-
-@[simp] theorem foldrIdx_cons :
-    (x :: xs : List α).foldrIdx f i s = f s x (foldrIdx f i xs (s + 1)) := rfl
-
-theorem findIdxs_cons_aux (p : α → Bool) :
-    foldrIdx (fun i a is => if p a = true then (i + 1) :: is else is) [] xs s =
-      map (· + 1) (foldrIdx (fun i a is => if p a = true then i :: is else is) [] xs s) := by
-  induction xs generalizing s with
+theorem filterMap_range_getElem? {xs : List α} :
+    (range xs.length).filterMap (xs[·]?) = xs := by
+  induction xs with
   | nil => rfl
   | cons x xs ih =>
-    simp only [foldrIdx]
-    split <;> simp [ih]
+    rw [length_cons, range_succ_eq_map, filterMap_cons, filterMap_map]
+    simpa [Function.comp_def] using ih
 
-theorem findIdxs_cons :
-    (x :: xs : List α).findIdxs p =
-      bif p x then 0 :: (xs.findIdxs p).map (· + 1) else (xs.findIdxs p).map (· + 1) := by
-  dsimp [findIdxs]
-  rw [cond_eq_if]
-  split <;>
-  · simp only [Nat.zero_add, foldrIdx_start, Nat.add_zero, cons.injEq, true_and]
-    apply findIdxs_cons_aux
+/-! ### foldrIdx -/
 
-@[simp] theorem indexesOf_nil [BEq α] : ([] : List α).indexesOf x = [] := rfl
+@[simp, grind =] theorem foldrIdx_nil : ([] : List α).foldrIdx f i s = i := rfl
 
-theorem indexesOf_cons [BEq α] : (x :: xs : List α).indexesOf y =
-    bif x == y then 0 :: (xs.indexesOf y).map (· + 1) else (xs.indexesOf y).map (· + 1) := by
-  simp [indexesOf, findIdxs_cons]
+@[simp, grind =] theorem foldrIdx_cons :
+    (x :: xs : List α).foldrIdx f i s = f s x (foldrIdx f i xs (s + 1)) := rfl
 
-theorem indexOf_mem_indexesOf [BEq α] [LawfulBEq α] {xs : List α} (m : x ∈ xs) :
-    xs.indexOf x ∈ xs.indexesOf x := by
-  induction xs with
-  | nil => simp_all
-  | cons h t ih =>
-    simp [indexOf_cons, indexesOf_cons, cond_eq_if]
-    split <;> rename_i w
-    · apply mem_cons_self
-    · cases m
-      case _ => simp_all
-      case tail m =>
-        specialize ih m
-        simpa
+@[grind =] theorem foldrIdx_start :
+    (xs : List α).foldrIdx f i s = (xs : List α).foldrIdx (f <| · + s) i := by
+  induction xs generalizing f s <;> grind
 
-theorem merge_loop_nil_left (s : α → α → Bool) (r t) :
-    merge.loop s [] r t = reverseAux t r := by
-  rw [merge.loop]
+theorem foldrIdx_const : (xs : List α).foldrIdx (Function.const Nat f) i s = xs.foldr f i := by
+  induction xs <;> grind
 
-theorem merge_loop_nil_right (s : α → α → Bool) (l t) :
-    merge.loop s l [] t = reverseAux t l := by
-  cases l <;> rw [merge.loop]; intro; contradiction
+theorem foldrIdx_eq_foldr_zipIdx : (xs : List α).foldrIdx f i s =
+    (xs.zipIdx s).foldr (fun ab => f ab.2 ab.1) i := by
+  induction xs generalizing s <;> grind
 
-theorem merge_loop (s : α → α → Bool) (l r t) :
-    merge.loop s l r t = reverseAux t (merge s l r) := by
-  rw [merge]; generalize hn : l.length + r.length = n
-  induction n using Nat.recAux generalizing l r t with
-  | zero =>
-    rw [eq_nil_of_length_eq_zero (Nat.eq_zero_of_add_eq_zero_left hn)]
-    rw [eq_nil_of_length_eq_zero (Nat.eq_zero_of_add_eq_zero_right hn)]
-    simp only [merge.loop, reverseAux]
-  | succ n ih =>
-    match l, r with
-    | [], r => simp only [merge_loop_nil_left]; rfl
-    | l, [] => simp only [merge_loop_nil_right]; rfl
-    | a::l, b::r =>
-      simp only [merge.loop, cond]
-      split
-      · have hn : l.length + (b :: r).length = n := by
-          apply Nat.add_right_cancel (m:=1)
-          rw [←hn]; simp only [length_cons, Nat.add_succ, Nat.succ_add]
-        rw [ih _ _ (a::t) hn, ih _ _ [] hn, ih _ _ [a] hn]; rfl
-      · have hn : (a::l).length + r.length = n := by
-          apply Nat.add_right_cancel (m:=1)
-          rw [←hn]; simp only [length_cons, Nat.add_succ, Nat.succ_add]
-        rw [ih _ _ (b::t) hn, ih _ _ [] hn, ih _ _ [b] hn]; rfl
+/-! ### foldlIdx -/
 
-@[simp] theorem merge_nil (s : α → α → Bool) (l) : merge s l [] = l := merge_loop_nil_right ..
+@[simp, grind =] theorem foldlIdx_nil : ([] : List α).foldlIdx f i s = i := rfl
 
-@[simp] theorem nil_merge (s : α → α → Bool) (r) : merge s [] r = r := merge_loop_nil_left ..
+@[simp, grind =] theorem foldlIdx_cons :
+    (x :: xs : List α).foldlIdx f i s = foldlIdx f (f s i x) xs (s + 1) := rfl
 
-theorem cons_merge_cons (s : α → α → Bool) (a b l r) :
-  merge s (a::l) (b::r) = if s a b then a :: merge s l (b::r) else b :: merge s (a::l) r := by
-  simp only [merge, merge.loop, cond]; split <;> (next hs => rw [hs, merge_loop]; rfl)
+theorem foldlIdx_start :
+    (xs : List α).foldlIdx f i s = (xs : List α).foldlIdx (f <| · + s) i := by
+  induction xs generalizing f i s <;> grind [Function.comp_def]
 
-@[simp] theorem cons_merge_cons_pos (s : α → α → Bool) (l r) (h : s a b) :
-    merge s (a::l) (b::r) = a :: merge s l (b::r) := by
-  rw [cons_merge_cons, if_pos h]
+theorem foldlIdx_const : (xs : List α).foldlIdx (Function.const Nat f) i s = xs.foldl f i := by
+  induction xs generalizing i s <;> grind
 
-@[simp] theorem cons_merge_cons_neg (s : α → α → Bool) (l r) (h : ¬ s a b) :
-    merge s (a::l) (b::r) = b :: merge s (a::l) r := by
-  rw [cons_merge_cons, if_neg h]
+theorem foldlIdx_eq_foldl_zipIdx : (xs : List α).foldlIdx f i s =
+    (xs.zipIdx s).foldl (fun b ab => f ab.2 b ab.1) i := by
+  induction xs generalizing i s <;> grind
 
-@[simp] theorem length_merge (s : α → α → Bool) (l r) :
-    (merge s l r).length = l.length + r.length := by
-  match l, r with
-  | [], r => simp
-  | l, [] => simp
-  | a::l, b::r =>
-    rw [cons_merge_cons]
-    split
-    · simp_arith [length_merge s l (b::r)]
-    · simp_arith [length_merge s (a::l) r]
+/-! ### findIdxs -/
+
+@[simp, grind =] theorem findIdxs_nil : ([] : List α).findIdxs p s = [] := rfl
+
+@[simp, grind =] theorem findIdxs_cons :
+    (x :: xs : List α).findIdxs p s =
+    if p x then s :: xs.findIdxs p (s + 1) else xs.findIdxs p (s + 1) := by
+  grind [findIdxs]
+
+theorem findIdxs_singleton :
+    [x].findIdxs p s = if p x then [s] else [] := by grind
+
+theorem findIdxs_start :
+    (xs : List α).findIdxs p s = (xs.findIdxs p).map (· + s) := by
+  induction xs generalizing s <;> grind [map_inj_left]
+
+theorem findIdxs_eq_filterMap_zipIdx : (xs : List α).findIdxs p s =
+    ((xs.zipIdx s).filterMap fun ab => bif p ab.1 then ab.2 else none) := by
+  induction xs generalizing s <;> grind
+
+@[simp, grind =]
+theorem mem_findIdxs_iff_getElem_sub_pos :
+    i ∈ (xs : List α).findIdxs p s ↔ s ≤ i ∧
+    ∃ (hix : i - s < xs.length), p xs[i - s] := by
+  induction xs generalizing s <;> grind
+
+theorem mem_findIdxs_iff_exists_getElem_pos :
+    i ∈ (xs : List α).findIdxs p ↔ ∃ (hix : i < xs.length), p xs[i] := by grind
+
+theorem mem_findIdxs_iff_pos_getElem (hi : i < (xs : List α).length) :
+    i ∈ xs.findIdxs p ↔ p xs[i] := by grind
+
+theorem ge_of_mem_findIdxs : ∀ y ∈ (xs : List α).findIdxs p s, s ≤ y := by grind
+
+theorem lt_add_of_mem_findIdxs :
+    ∀ y ∈ (xs : List α).findIdxs p s, y < xs.length + s := by grind
+
+theorem findIdxs_eq_nil_iff :
+    (xs : List α).findIdxs p s = [] ↔ ∀ x ∈ xs, p x = false := by
+  induction xs generalizing s <;> grind
+
+@[simp, grind =] theorem length_findIdxs : ((xs : List α).findIdxs p s).length = xs.countP p := by
+  induction xs generalizing s <;> grind
+
+@[simp, grind .]
+theorem pairwise_findIdxs : ((xs : List α).findIdxs p s).Pairwise (· < ·) := by
+  induction xs generalizing s <;> grind [pairwise_cons]
+
+@[simp, grind .]
+theorem isChain_findIdxs : ((xs : List α).findIdxs p s).IsChain (· < ·) :=
+  pairwise_findIdxs.isChain
+
+@[simp, grind .]
+theorem nodup_findIdxs : ((xs : List α).findIdxs p s).Nodup := pairwise_findIdxs.imp (by grind)
+
+@[simp, grind =]
+theorem findIdxs_map :
+    ((xs : List α).map f).findIdxs p s = xs.findIdxs (p ∘ f) s := by
+  induction xs generalizing s <;> grind
+
+@[simp, grind =]
+theorem findIdxs_append :
+    ((xs : List α) ++ ys).findIdxs p s = xs.findIdxs p s ++ ys.findIdxs p (s + xs.length) := by
+  induction xs generalizing s <;> grind
+
+@[simp, grind =]
+theorem findIdxs_take :
+    ((xs : List α).take n).findIdxs p s = (xs.findIdxs p s).take ((xs.take n).countP p) := by
+  induction xs generalizing n s <;> cases n <;> grind [countP_eq_length_filter]
 
 @[simp]
-theorem mem_merge {s : α → α → Bool} : x ∈ merge s l r ↔ x ∈ l ∨ x ∈ r := by
-  match l, r with
-  | l, [] => simp
-  | [], l => simp
-  | a::l, b::r =>
-    rw [cons_merge_cons]
-    split
-    · simp [mem_merge (l := l) (r := b::r), or_assoc]
-    · simp [mem_merge (l := a::l) (r := r), or_assoc, or_left_comm]
+theorem le_getElem_findIdxs (h : i < ((xs : List α).findIdxs p s).length) :
+    s ≤ (xs.findIdxs p s)[i] := by grind [getElem_mem]
 
-theorem mem_merge_left (s : α → α → Bool) (h : x ∈ l) : x ∈ merge s l r :=
-  mem_merge.2 <| .inl h
+grind_pattern le_getElem_findIdxs => (xs.findIdxs p s)[i]
 
-theorem mem_merge_right (s : α → α → Bool) (h : x ∈ r) : x ∈ merge s l r :=
-  mem_merge.2 <| .inr h
+@[simp]
+theorem getElem_findIdxs_lt (h : i < ((xs : List α).findIdxs p s).length) :
+    (xs.findIdxs p s)[i] < xs.length + s := by grind [getElem_mem]
 
-/-! ### foldlM and foldrM -/
+grind_pattern getElem_findIdxs_lt => (xs.findIdxs p s)[i]
 
-theorem foldlM_map [Monad m] (f : β₁ → β₂) (g : α → β₂ → m α) (l : List β₁) (init : α) :
-    (l.map f).foldlM g init = l.foldlM (fun x y => g x (f y)) init := by
-  induction l generalizing g init <;> simp [*]
+theorem getElem_filter_eq_getElem_getElem_findIdxs_sub (s : Nat)
+    (h : i < ((xs : List α).filter p).length) :
+    (xs.filter p)[i] = xs[(xs.findIdxs p s)[i]'(by grind) - s]'(by grind) := by
+  induction xs generalizing i s <;> grind
 
-theorem foldrM_map [Monad m] [LawfulMonad m] (f : β₁ → β₂) (g : β₂ → α → m α) (l : List β₁)
-    (init : α) : (l.map f).foldrM g init = l.foldrM (fun x y => g (f x) y) init := by
-  induction l generalizing g init <;> simp [*]
+theorem getElem_filter_eq_getElem_getElem_findIdxs
+    (h : i < ((xs : List α).filter p).length) :
+    (xs.filter p)[i] = xs[(xs.findIdxs p)[i]'(by grind)]'(by grind) :=
+  getElem_filter_eq_getElem_getElem_findIdxs_sub 0 h
+
+grind_pattern getElem_filter_eq_getElem_getElem_findIdxs => (xs.filter p)[i]'h, (xs.findIdxs p)[i]
+
+theorem getElem_getElem_findIdxs_sub (s : Nat)
+    (h : i < ((xs : List α).findIdxs p s).length) :
+    haveI : (findIdxs p xs s)[i] - s < xs.length := by grind
+    p xs[(xs.findIdxs p s)[i] - s] := by
+  rw [← getElem_filter_eq_getElem_getElem_findIdxs_sub s] <;> grind
+
+theorem getElem_getElem_findIdxs
+    (h : i < ((xs : List α).findIdxs p).length) :
+    haveI : (findIdxs p xs)[i] < xs.length := by grind
+    p xs[(xs.findIdxs p)[i]] := getElem_getElem_findIdxs_sub 0 h
+
+@[grind =]
+theorem getElem_zero_findIdxs_eq_findIdx_add (h : 0 < ((xs : List α).findIdxs p s).length) :
+    (xs.findIdxs p s)[0] = xs.findIdx p + s := by induction xs generalizing s <;> grind
+
+@[simp]
+theorem getElem_zero_findIdxs_eq_findIdx (h : 0 < ((xs : List α).findIdxs p).length) :
+    (xs.findIdxs p)[0] = xs.findIdx p := getElem_zero_findIdxs_eq_findIdx_add h
+
+theorem findIdx_add_mem_findIdxs (s : Nat)
+    (h : (xs : List α).findIdx p < xs.length) : xs.findIdx p + s ∈ xs.findIdxs p s := by
+  grind [mem_iff_getElem]
+
+theorem findIdx_mem_findIdxs (h : (xs : List α).findIdx p < xs.length) :
+    xs.findIdx p ∈ xs.findIdxs p := findIdx_add_mem_findIdxs 0 h
+
+/-! ### findIdxsValues -/
+
+@[grind =]
+theorem findIdxsValues_eq_zip_filter_findIdxs :
+    (xs : List α).findIdxsValues p s = (xs.findIdxs p s).zip (xs.filter p) := by
+  induction xs generalizing s <;> grind [findIdxsValues]
+
+@[simp, grind =]
+theorem unzip_findIdxsValues :
+    ((xs : List α).findIdxsValues p s).unzip = (xs.findIdxs p s, xs.filter p) := by
+  grind [unzip_zip]
+
+/-! ### findIdxNth  -/
+
+@[simp, grind =] theorem findIdxNth_nil : ([] : List α).findIdxNth p n = 0 := rfl
+
+@[grind =]
+theorem findIdxNth_cons {a : α} :
+    (a :: xs).findIdxNth p n =
+    if n = 0 then if p a then 0 else xs.findIdxNth p 0 + 1
+    else if p a then xs.findIdxNth p (n - 1) + 1
+    else xs.findIdxNth p n + 1 := by
+  have H : ∀ n s, findIdxNth.go (p : α → Bool) xs n s = (xs : List α).findIdxNth p n + s := by
+    induction xs <;> grind [findIdxNth, findIdxNth.go, cases Nat]
+  cases n <;> grind [findIdxNth, findIdxNth.go]
+
+@[simp] theorem findIdxNth_cons_zero {a : α} :
+    (a :: xs).findIdxNth p 0 = if p a then 0 else xs.findIdxNth p 0 + 1 := by grind
+
+@[simp] theorem findIdxNth_cons_succ {a : α} :
+    (a :: xs).findIdxNth p (n + 1) =
+    if p a then xs.findIdxNth p n + 1 else xs.findIdxNth p (n + 1) + 1 := by grind
+
+theorem findIdxNth_cons_of_neg {a : α} (h : p a = false) :
+    (a :: xs).findIdxNth p n = xs.findIdxNth p n + 1 := by grind
+
+theorem findIdxNth_cons_of_pos {a : α} (h : p a) :
+    (a :: xs).findIdxNth p n = if n = 0 then 0 else
+    xs.findIdxNth p (n - 1) + 1 := by grind
+
+theorem findIdxNth_cons_zero_of_pos {a : α} (h : p a) :
+    (a :: xs).findIdxNth p 0 = 0 := by grind
+
+theorem findIdxNth_cons_succ_of_pos {a : α} (h : p a) :
+    (a :: xs).findIdxNth p (n + 1) = xs.findIdxNth p n + 1 := by grind
+
+theorem getElem_findIdxs_eq_findIdxNth_add {xs : List α} {h : n < (xs.findIdxs p s).length} :
+    (xs.findIdxs p s)[n] = xs.findIdxNth p n + s := by
+  induction xs generalizing n s <;> grind
+
+@[grind =]
+theorem getElem_findIdxs_eq_findIdxNth {xs : List α} {h : n < (xs.findIdxs p).length} :
+    (xs.findIdxs p)[n] = xs.findIdxNth p n := getElem_findIdxs_eq_findIdxNth_add
+
+theorem pos_findIdxNth_getElem {xs : List α} {h : xs.findIdxNth p n < xs.length} :
+    p xs[xs.findIdxNth p n] := by induction xs generalizing n <;> grind
+
+grind_pattern pos_findIdxNth_getElem => xs[xs.findIdxNth p n]
+
+theorem findIdxNth_zero : (xs : List α).findIdxNth p 0 = xs.findIdx p := by
+  induction xs <;> grind
+
+@[local grind =_]
+theorem findIdxNth_lt_length_iff {xs : List α} :
+    xs.findIdxNth p n < xs.length ↔ n < xs.countP p := by
+  induction xs generalizing n <;> grind
+
+@[local grind =_]
+theorem findIdxNth_eq_length_iff {xs : List α} :
+    xs.findIdxNth p n = xs.length ↔ xs.countP p ≤ n := by
+  induction xs generalizing n <;> grind
+
+@[simp, grind .]
+theorem findIdxNth_le_length {xs : List α} :
+    xs.findIdxNth p n ≤ xs.length := (n.lt_or_ge (xs.countP p)).elim (by grind) (by grind)
+
+theorem findIdxNth_lt_length_of_lt_countP {xs : List α} (h : n < xs.countP p) :
+    xs.findIdxNth p n < xs.length := by grind
+
+theorem findIdxNth_eq_length_of_ge_countP {xs : List α} :
+    xs.countP p ≤ n → xs.findIdxNth p n = xs.length := by grind
+
+theorem findIdxNth_le_findIdxNth_iff {xs : List α} :
+    xs.findIdxNth p n ≤ xs.findIdxNth p m ↔ countP p xs ≤ m ∨ n ≤ m := by
+  induction xs generalizing n m with
+  | nil => grind
+  | cons a xs IH => cases h : p a <;> cases n <;> cases m <;> simp [h, IH]
+
+theorem findIdxNth_lt_findIdxNth_iff {xs : List α} :
+    xs.findIdxNth p n < xs.findIdxNth p m ↔ n < xs.countP p ∧ n < m := by
+  simp [← Nat.not_le, findIdxNth_le_findIdxNth_iff]
+
+theorem findIdxNth_eq_findIdxNth_iff {xs : List α} :
+    xs.findIdxNth p n = xs.findIdxNth p m ↔
+    (xs.countP p ≤ m ∨ n ≤ m) ∧ (xs.countP p ≤ n ∨ m ≤ n) := by
+  simp only [Nat.le_antisymm_iff, findIdxNth_le_findIdxNth_iff]
+
+theorem findIdxNth_lt_findIdxNth_iff_of_lt_countP {xs : List α} (hn : n < xs.countP p) :
+    xs.findIdxNth p n < xs.findIdxNth p m ↔ n < m := by
+  grind [findIdxNth_lt_findIdxNth_iff]
+
+theorem findIdxNth_mono {xs : List α} (hnm : n ≤ m):
+    xs.findIdxNth p n ≤ xs.findIdxNth p m := by
+  grind [Nat.le_iff_lt_or_eq, findIdxNth_lt_findIdxNth_iff, findIdxNth_eq_findIdxNth_iff]
+
+theorem findIdxNth_eq_findIdxNth_iff_of_left_lt_countP {xs : List α} (hn : n < xs.countP p) :
+    xs.findIdxNth p n = xs.findIdxNth p m ↔ n = m := by
+  grind [findIdxNth_eq_findIdxNth_iff]
+
+theorem findIdxNth_eq_findIdxNth_iff_of_right_lt_countP {xs : List α} (hm : m < xs.countP p) :
+    xs.findIdxNth p n = xs.findIdxNth p m ↔ n = m := by
+  grind [findIdxNth_eq_findIdxNth_iff]
+
+theorem findIdxNth_eq_findIdxNth_of_ge_countP_ge_countP {xs : List α} (hn : xs.countP p ≤ n)
+    (hm : xs.countP p ≤ m) : xs.findIdxNth p n = xs.findIdxNth p m := by
+  grind [findIdxNth_eq_findIdxNth_iff]
+
+/-! ### idxOf -/
+
+@[simp] theorem eraseIdx_idxOf_eq_erase [BEq α] (a : α) (l : List α) :
+    l.eraseIdx (l.idxOf a) = l.erase a := by
+  induction l with grind
+
+@[grind =] theorem idxOf_eq_getD_idxOf? [BEq α] (a : α) (l : List α) :
+    l.idxOf a = (l.idxOf? a).getD l.length := by
+  simp [idxOf, idxOf?, findIdx_eq_getD_findIdx?]
+
+/-! ### idxsOf -/
+
+@[simp, grind =] theorem idxsOf_nil [BEq α] : ([] : List α).idxsOf x s = [] := rfl
+
+@[simp, grind =] theorem idxsOf_cons [BEq α] : (x :: xs : List α).idxsOf y s =
+    if x == y then s :: xs.idxsOf y (s + 1) else xs.idxsOf y (s + 1) := findIdxs_cons
+
+theorem idxsOf_start [BEq α] :
+    (xs : List α).idxsOf x s = (xs.idxsOf x).map (· + s) := findIdxs_start
+
+theorem idxsOf_eq_filterMap_zipIdx [BEq α] : (xs : List α).idxsOf x s =
+    ((xs.zipIdx s).filterMap fun ab => bif ab.1 == x then ab.2 else none) :=
+  findIdxs_eq_filterMap_zipIdx
+
+@[simp, grind =]
+theorem mem_idxsOf_iff_getElem_sub_pos [BEq α] :
+    i ∈ (xs : List α).idxsOf x s ↔ s ≤ i ∧
+    ∃ (hix : i - s < xs.length), xs[i - s] == x := mem_findIdxs_iff_getElem_sub_pos
+
+theorem mem_idxsOf_iff_exists_getElem_pos [BEq α] :
+    i ∈ (xs : List α).idxsOf x ↔ ∃ (hix : i < xs.length), xs[i] == x := by grind
+
+theorem mem_idxsOf_iff_getElem_pos [BEq α] (hi : i < (xs : List α).length) :
+    i ∈ xs.idxsOf x ↔ xs[i] == x := by grind
+
+theorem ge_of_mem_idxsOf [BEq α] : ∀ y ∈ (xs : List α).idxsOf x s, s ≤ y := by grind
+
+theorem lt_add_of_mem_idxsOf [BEq α] :
+    ∀ y ∈ (xs : List α).idxsOf x s, y < xs.length + s := by grind
+
+theorem idxsOf_eq_nil_iff [BEq α] :
+    (xs : List α).idxsOf x s = [] ↔ ∀ y ∈ xs, (y == x) = false := findIdxs_eq_nil_iff
+
+@[simp, grind =] theorem length_idxsOf [BEq α] :
+    ((xs : List α).idxsOf x s).length = xs.count x := length_findIdxs
+
+@[simp, grind .]
+theorem pairwise_idxsOf [BEq α] : ((xs : List α).idxsOf x s).Pairwise (· < ·) :=
+  pairwise_findIdxs
+
+@[simp, grind .]
+theorem isChain_idxsOf [BEq α] : ((xs : List α).idxsOf x s).IsChain (· < ·) :=
+  pairwise_idxsOf.isChain
+
+@[simp, grind .]
+theorem nodup_idxsOf [BEq α] : ((xs : List α).idxsOf x s).Nodup :=
+  pairwise_idxsOf.imp (by grind)
+
+@[simp, grind =]
+theorem idxsOf_map [BEq α] {f : β → α} :
+    ((xs : List β).map f).idxsOf x s = xs.findIdxs (f · == x) s := findIdxs_map
+
+@[simp, grind =]
+theorem idxsOf_append [BEq α] :
+    ((xs : List α) ++ ys).idxsOf x s = xs.idxsOf x s ++ ys.idxsOf x (s + xs.length) :=
+  findIdxs_append
+
+@[simp, grind =]
+theorem idxsOf_take [BEq α] :
+    ((xs : List α).take n).idxsOf x s = (xs.idxsOf x s).take ((xs.take n).count x) :=
+  findIdxs_take
+
+@[simp]
+theorem le_getElem_idxsOf [BEq α] (h : i < ((xs : List α).idxsOf x s).length) :
+    s ≤ (xs.idxsOf x s)[i] := by grind [getElem_mem]
+
+@[simp]
+theorem getElem_idxsOf_lt [BEq α] (h : i < ((xs : List α).idxsOf x s).length) :
+    (xs.idxsOf x s)[i] < xs.length + s := by grind [getElem_mem]
+
+grind_pattern getElem_idxsOf_lt => (xs.idxsOf x s)[i]
+
+theorem getElem_getElem_idxsOf_sub [BEq α] (s : Nat)
+    (h : i < ((xs : List α).idxsOf x s).length) :
+    haveI : (idxsOf x xs s)[i] - s < xs.length := by grind
+    xs[(xs.idxsOf x s)[i] - s] == x := getElem_getElem_findIdxs_sub s h
+
+grind_pattern getElem_getElem_idxsOf_sub => xs[(xs.idxsOf x s)[i] - s]
+
+@[simp]
+theorem getElem_getElem_idxsOf_sub_of_lawful [BEq α] [LawfulBEq α] (s : Nat)
+    (h : i < ((xs : List α).idxsOf x s).length) :
+    haveI : (idxsOf x xs s)[i] - s < xs.length := by grind
+    xs[(xs.idxsOf x s)[i] - s] = x := by grind [getElem_getElem_idxsOf_sub]
+
+theorem getElem_getElem_idxsOf [BEq α] (h : i < ((xs : List α).idxsOf x).length) :
+    haveI : (idxsOf x xs)[i] < xs.length := by grind
+    xs[(xs.idxsOf x)[i]] == x := getElem_getElem_idxsOf_sub 0 h
+
+@[simp]
+theorem getElem_getElem_idxsOf_of_lawful [BEq α] [LawfulBEq α]
+    (h : i < ((xs : List α).idxsOf x).length) :
+    haveI : (idxsOf x xs)[i] < xs.length := by grind
+  xs[(xs.idxsOf x)[i]] = x := getElem_getElem_idxsOf_sub_of_lawful 0 h
+
+theorem mem_idxsOf_getElem [BEq α] [EquivBEq α] (h : i < (xs : List α).length) :
+    i ∈ xs.idxsOf xs[i] := by grind
+
+grind_pattern mem_idxsOf_getElem => xs.idxsOf xs[i]
+
+@[grind =]
+theorem getElem_zero_idxsOf_eq_idxOf_add [BEq α] (h : 0 < ((xs : List α).idxsOf x s).length) :
+    (xs.idxsOf x s)[0] = xs.idxOf x + s := getElem_zero_findIdxs_eq_findIdx_add h
+
+@[simp]
+theorem getElem_zero_idxsOf_eq_idxOf [BEq α] (h : 0 < ((xs : List α).idxsOf x).length) :
+    (xs.idxsOf x)[0] = xs.idxOf x := getElem_zero_idxsOf_eq_idxOf_add h
+
+theorem idxOf_add_mem_idxsOf [BEq α] (s : Nat) (h : (xs : List α).idxOf x < xs.length) :
+    xs.idxOf x + s ∈ xs.idxsOf x s := findIdx_add_mem_findIdxs s h
+
+grind_pattern idxOf_add_mem_idxsOf => xs.idxOf x, xs.idxOf x + s
+
+theorem idxOf_mem_idxsOf [BEq α] (h : (xs : List α).idxOf x < xs.length) :
+    xs.idxOf x ∈ xs.idxsOf x := idxOf_add_mem_idxsOf 0 h
+
+/-! ### idxOfNth -/
+
+@[simp, grind =] theorem idxOfNth_nil [BEq α] : ([] : List α).idxOfNth x n = 0 := rfl
+
+@[grind =]
+theorem idxOfNth_cons [BEq α] {a : α} :
+    (a :: xs).idxOfNth x n =
+    if n = 0 then if a == x then 0 else xs.idxOfNth x 0 + 1
+    else if a == x then xs.idxOfNth x (n - 1) + 1
+    else xs.idxOfNth x n + 1 := findIdxNth_cons
+
+@[simp] theorem idxOfNth_cons_zero [BEq α] {a : α} :
+    (a :: xs).idxOfNth x 0 = if a == x then 0 else xs.idxOfNth x 0 + 1 := by grind
+
+@[simp] theorem idxOfNth_cons_succ [BEq α] {a : α} :
+    (a :: xs).idxOfNth x (n + 1) =
+    if a == x then xs.idxOfNth x n + 1
+    else xs.idxOfNth x (n + 1) + 1 := by grind
+
+theorem idxOfNth_cons_of_not_beq {a : α} [BEq α] (h : (a == x) = false) :
+    (a :: xs).idxOfNth x n = xs.idxOfNth x n + 1 := by grind
+
+theorem idxOfNth_cons_of_beq {a : α} [BEq α] (h : a == x) :
+    (a :: xs).idxOfNth x n = if n = 0 then 0 else xs.idxOfNth x (n - 1) + 1 := by grind
+
+theorem idxOfNth_cons_zero_of_beq {a : α} [BEq α] (h : a == x) :
+    (a :: xs).idxOfNth x 0 = 0 := by grind
+
+theorem idxOfNth_cons_succ_of_beq {a : α} [BEq α] (h : a == x) :
+    (a :: xs).idxOfNth x (n + 1) = xs.idxOfNth x n + 1 := by grind
+
+theorem getElem_idxOf_eq_idxOfNth_add {xs : List α} [BEq α] {h : n < (xs.idxsOf x s).length} :
+    (xs.idxsOf x s)[n] = xs.idxOfNth x n + s := by
+  induction xs generalizing n s <;> grind
+
+@[grind =]
+theorem getElem_idxOf_eq_idxOfNth {xs : List α} [BEq α] {h : n < (xs.idxsOf x).length} :
+    (xs.idxsOf x)[n] = xs.idxOfNth x n := getElem_idxOf_eq_idxOfNth_add
+
+theorem getElem_idxOfNth_beq {xs : List α} [BEq α] {h : xs.idxOfNth x n < xs.length} :
+    xs[xs.idxOfNth x n] == x := pos_findIdxNth_getElem (p := (· == x))
+
+grind_pattern getElem_idxOfNth_beq => xs[xs.idxOfNth x n]
+
+@[simp, grind =]
+theorem getElem_idxOfNth_eq {xs : List α} [BEq α] [LawfulBEq α] {h : xs.idxOfNth x n < xs.length} :
+    xs[xs.idxOfNth x n] = x := eq_of_beq getElem_idxOfNth_beq
+
+theorem idxOfNth_zero [BEq α] : (xs : List α).idxOfNth x 0 = xs.idxOf x := by
+  induction xs <;> grind
+
+@[local grind =_]
+theorem idxOfNth_lt_length_iff [BEq α] {xs : List α} :
+    xs.idxOfNth x n < xs.length ↔ n < xs.count x := findIdxNth_lt_length_iff
+
+@[local grind =_]
+theorem idxOfNth_eq_length_iff [BEq α] {xs : List α} :
+    xs.idxOfNth x n = xs.length ↔ xs.count x ≤ n := findIdxNth_eq_length_iff
+
+theorem idxOfNth_le_length [BEq α] {xs : List α} :
+    xs.idxOfNth x n ≤ xs.length := findIdxNth_le_length
+
+grind_pattern idxOfNth_le_length => xs.idxOfNth x n
+
+theorem idxOfNth_lt_length_of_lt_count {xs : List α} [BEq α] :
+    n < xs.count x → xs.idxOfNth x n < xs.length := by grind
+
+theorem idxOfNth_eq_length_of_ge_count {xs : List α} [BEq α] :
+    xs.count x ≤ n → xs.idxOfNth x n = xs.length := by grind
+
+theorem idxOfNth_lt_idxOfNth_iff [BEq α] {xs : List α} :
+    xs.idxOfNth x n < xs.idxOfNth x m ↔ n < xs.count x ∧ n < m := findIdxNth_lt_findIdxNth_iff
+
+theorem idxOfNth_eq_idxOfNth_iff [BEq α] {xs : List α} :
+    xs.idxOfNth x n = xs.idxOfNth x m ↔
+    (xs.count x ≤ m ∨ n ≤ m) ∧ (xs.count x ≤ n ∨ m ≤ n) := findIdxNth_eq_findIdxNth_iff
+
+theorem idxOfNth_lt_idxOfNth_iff_of_lt_count [BEq α] {xs : List α} (hn : n < xs.count x) :
+    xs.idxOfNth x n < xs.idxOfNth x m ↔ n < m := findIdxNth_lt_findIdxNth_iff_of_lt_countP hn
+
+theorem idxOfNth_mono [BEq α] {xs : List α} (hnm : n ≤ m):
+    xs.idxOfNth x n ≤ xs.idxOfNth x m := findIdxNth_mono hnm
+
+theorem idxOfNth_eq_idxOfNth_iff_of_left_lt_count [BEq α] {xs : List α}
+    (hn : n < xs.count x) : xs.idxOfNth x n = xs.idxOfNth x m ↔ n = m :=
+  findIdxNth_eq_findIdxNth_iff_of_left_lt_countP hn
+
+theorem idxOfNth_eq_idxOfNth_iff_of_right_lt_count [BEq α] {xs : List α}
+    (hm : m < xs.count x) : xs.idxOfNth x n = xs.idxOfNth x m ↔ n = m :=
+  findIdxNth_eq_findIdxNth_iff_of_right_lt_countP hm
+
+theorem idxOfNth_eq_idxOfNth_of_ge_countP_ge_countP [BEq α] {xs : List α}
+    (hn : xs.count x ≤ n) (hm : xs.count x ≤ m) : xs.idxOfNth x n = xs.idxOfNth x m :=
+  findIdxNth_eq_findIdxNth_of_ge_countP_ge_countP  hn hm
+
+/-! ### countPBefore -/
+
+@[simp, grind =] theorem countPBefore_nil : ([] : List α).countPBefore p n = 0 := rfl
+
+@[grind =]
+theorem countPBefore_cons {a : α} :
+    (a :: xs).countPBefore p i =
+    if i = 0 then 0 else if p a then xs.countPBefore p (i - 1) + 1
+    else xs.countPBefore p (i - 1) := by
+  have H : ∀ i s, countPBefore.go (p : α → Bool) xs i s = countPBefore.go p xs i 0 + s := by
+    induction xs <;> grind [countPBefore, countPBefore.go, cases Nat]
+  cases i <;> grind [countPBefore, countPBefore.go]
+
+theorem countPBefore_cons_zero {a : α} :
+    (a :: xs).countPBefore p 0 = 0 := by grind
+
+@[simp] theorem countPBefore_cons_succ {a : α} :
+    (a :: xs).countPBefore p (i + 1) =
+    if p a then xs.countPBefore p i + 1 else xs.countPBefore p i := by grind
+
+@[simp, grind =] theorem countPBefore_zero :
+    (xs : List α).countPBefore p 0 = 0 := by grind [cases List]
+
+@[grind =]
+theorem countPBefore_succ :
+    (xs : List α).countPBefore p (i + 1) =
+    if h : xs = [] then 0
+    else if p (xs.head h) then xs.tail.countPBefore p i + 1
+    else xs.tail.countPBefore p i := by grind [cases List]
+
+theorem countPBefore_cons_succ_of_neg {a : α} (h : p a = false) :
+    (a :: xs).countPBefore p (i + 1) = xs.countPBefore p i := by grind
+
+theorem countPBefore_cons_succ_of_pos {a : α} (h : p a) :
+    (a :: xs).countPBefore p (i + 1) = xs.countPBefore p i + 1 := by grind
+
+theorem countPBefore_eq_countP_take : (xs : List α).countPBefore p i = (xs.take i).countP p := by
+  induction xs generalizing i <;> grind [cases Nat]
+
+theorem countPBefore_of_ge_length {xs : List α} (hi : xs.length ≤ i) :
+    xs.countPBefore p i = xs.countP p := by
+  rw [countPBefore_eq_countP_take, take_of_length_le (by grind)]
+
+theorem countPBefore_length {xs : List α} :
+    xs.countPBefore p xs.length = xs.countP p := countPBefore_of_ge_length (by grind)
+
+@[simp, grind =]
+theorem findIdxNth_countPBefore_of_lt_length_of_pos {xs : List α} {h : i < xs.length}
+    (hip : p xs[i]) : xs.findIdxNth p (xs.countPBefore p i) = i := by
+  induction xs generalizing i <;> grind
+
+@[simp, grind =]
+theorem countPBefore_findIdxNth_of_lt_countP {xs : List α} :
+    n < xs.countP p → xs.countPBefore p (xs.findIdxNth p n) = n := by
+  induction xs generalizing n <;> grind
+
+theorem pos_iff_exists_findIdxNth {xs : List α} {h : i < xs.length} :
+    p xs[i] ↔ ∃ n, xs.findIdxNth p n = i := ⟨fun h => ⟨xs.countPBefore p i, by grind⟩, by grind⟩
+
+theorem countPBefore_le_countP {xs : List α} (p : α → Bool) :
+    xs.countPBefore p i ≤ xs.countP p := by
+  rw [countPBefore_eq_countP_take]
+  exact (take_sublist _ _).countP_le
+
+theorem countPBefore_mono {xs : List α} (hij : i ≤ j) :
+    xs.countPBefore p i ≤ xs.countPBefore p j := by
+  simp only [countPBefore_eq_countP_take]
+  exact (take_sublist_take_left hij).countP_le
+
+theorem countPBefore_lt_countP_of_lt_length_of_pos {xs : List α} {h : i < xs.length}
+    (hip : p xs[i]) : xs.countPBefore p i < xs.countP p := by
+  rwa [← findIdxNth_lt_length_iff, findIdxNth_countPBefore_of_lt_length_of_pos hip]
+
+grind_pattern countPBefore_lt_countP_of_lt_length_of_pos => xs.countPBefore p i, xs.countP p
+
+/-! ### countBefore -/
+
+@[simp, grind =] theorem countBefore_nil [BEq α] : ([] : List α).countBefore x i = 0 := rfl
+
+@[grind =]
+theorem countBefore_cons [BEq α] {a : α} :
+    (a :: xs).countBefore x i =
+    if i = 0 then 0 else if a == x then xs.countBefore x (i - 1) + 1
+    else xs.countBefore x (i - 1) := countPBefore_cons
+
+@[simp] theorem countBefore_zero [BEq α] : (xs : List α).countBefore p 0 = 0 := countPBefore_zero
+
+@[simp] theorem countBefore_cons_succ {a : α} [BEq α] :
+    (a :: xs).countBefore x (i + 1) = xs.countBefore x i + if a == x then 1 else 0 := by grind
+
+theorem countBefore_cons_succ_of_not_beq [BEq α] {a : α} (h : (a == x) = false):
+    (a :: xs).countBefore x (i + 1) = xs.countBefore x i := by grind
+
+theorem countBefore_cons_succ_of_beq {a : α} [BEq α] (h : a == x) :
+    (a :: xs).countBefore x (i + 1) = xs.countBefore x i + 1 := by grind
+
+theorem countBefore_eq_count_take [BEq α] :
+    (xs : List α).countBefore x i = (xs.take i).count x := by
+  induction xs generalizing i <;> cases i <;> grind
+
+@[grind =]
+theorem countBefore_idxOfNth_of_lt_count [BEq α] {xs : List α} (hn : n < xs.count x) :
+     xs.countBefore x (xs.idxOfNth x n) = n := countPBefore_findIdxNth_of_lt_countP hn
+
+@[grind =]
+theorem idxOfNth_countBefore_of_lt_length_of_beq [BEq α] {xs : List α} {h : i < xs.length}
+    (hip : xs[i] == x) : xs.idxOfNth x (xs.countBefore x i) = i :=
+  findIdxNth_countPBefore_of_lt_length_of_pos hip
+
+@[simp, grind =]
+theorem idxOfNth_countBefore_getElem [BEq α] [ReflBEq α] {xs : List α}
+    {h : i < xs.length} : xs.idxOfNth xs[i] (xs.countBefore xs[i] i) = i :=
+  idxOfNth_countBefore_of_lt_length_of_beq BEq.rfl
+
+theorem beq_iff_exists_findIdxNth [BEq α] {xs : List α} {h : i < xs.length} :
+    xs[i] == x ↔ ∃ n, xs.idxOfNth x n = i := ⟨fun h => ⟨xs.countBefore x i, by grind⟩, by grind⟩
+
+theorem countBefore_le_count [BEq α] {xs : List α} :
+    xs.countBefore x i ≤ xs.count x := by
+  induction xs generalizing i <;> cases i <;> grind
+
+theorem countBefore_lt_count_of_lt_length_of_beq [BEq α] {xs : List α} {h : i < xs.length}
+    (hip : xs[i] == x) : xs.countBefore x i < xs.count x :=
+  countPBefore_lt_countP_of_lt_length_of_pos hip
+
+@[simp]
+theorem countBefore_lt_count_getElem [BEq α] [ReflBEq α] {xs : List α} {h : i < xs.length} :
+    xs.countBefore xs[i] i < xs.count xs[i] :=
+  countBefore_lt_count_of_lt_length_of_beq BEq.rfl
+
+grind_pattern countBefore_lt_count_getElem => xs.countBefore xs[i] i
+
+theorem countBefore_of_ge_length [BEq α] {xs : List α} (hi : xs.length ≤ i) :
+    xs.countBefore x i = xs.count x := countPBefore_of_ge_length hi
+
+/-! ### insertP -/
+
+theorem insertP_loop (a : α) (l r : List α) :
+    insertP.loop p a l r = reverseAux r (insertP p a l) := by
+  induction l generalizing r with simp [insertP, insertP.loop, cond]
+  | cons b l ih => rw [ih (b :: r), ih [b]]; split <;> simp
+
+@[simp] theorem insertP_nil (p : α → Bool) (a) : insertP p a [] = [a] := rfl
+
+@[simp] theorem insertP_cons_pos (p : α → Bool) (a b l) (h : p b) :
+    insertP p a (b :: l) = a :: b :: l := by
+  simp only [insertP, insertP.loop, cond, h]; rfl
+
+@[simp] theorem insertP_cons_neg (p : α → Bool) (a b l) (h : ¬ p b) :
+    insertP p a (b :: l) = b :: insertP p a l := by
+  simp only [insertP, insertP.loop, cond, h]; exact insertP_loop ..
+
+@[simp] theorem length_insertP (p : α → Bool) (a l) : (insertP p a l).length = l.length + 1 := by
+  induction l with simp [insertP, insertP.loop, cond]
+  | cons _ _ ih => split <;> simp [insertP_loop, ih]
+
+@[simp] theorem mem_insertP (p : α → Bool) (a l) : a ∈ insertP p a l := by
+  induction l with simp [insertP, insertP.loop, cond]
+  | cons _ _ ih => split <;> simp [insertP_loop, ih]
+
+/-! ### dropPrefix?, dropSuffix?, dropInfix?-/
+
+open Option
+
+@[simp] theorem dropPrefix?_nil [BEq α] {p : List α} : dropPrefix? p [] = some p := by
+  simp [dropPrefix?]
+
+theorem dropPrefix?_eq_some_iff [BEq α] {l p s : List α} :
+    dropPrefix? l p = some s ↔ ∃ p', l = p' ++ s ∧ p' == p := by
+  unfold dropPrefix?
+  split
+  · simp
+  · simp
+  · rename_i a as b bs
+    simp only [ite_none_right_eq_some]
+    constructor
+    · rw [dropPrefix?_eq_some_iff]
+      rintro ⟨w, p', rfl, h⟩
+      refine ⟨a :: p', by simp_all⟩
+    · rw [dropPrefix?_eq_some_iff]
+      rintro ⟨p, h, w⟩
+      rw [cons_eq_append_iff] at h
+      obtain (⟨rfl, rfl⟩ | ⟨a', rfl, rfl⟩) := h
+      · simp at w
+      · simp only [cons_beq_cons, Bool.and_eq_true] at w
+        refine ⟨w.1, a', rfl, w.2⟩
+
+theorem dropPrefix?_append_of_beq [BEq α] {l₁ l₂ : List α} (p : List α) (h : l₁ == l₂) :
+    dropPrefix? (l₁ ++ p) l₂ = some p := by
+  simp [dropPrefix?_eq_some_iff, h]
+
+theorem dropSuffix?_eq_some_iff [BEq α] {l p s : List α} :
+    dropSuffix? l s = some p ↔ ∃ s', l = p ++ s' ∧ s' == s := by
+  unfold dropSuffix?
+  rw [splitAt_eq]
+  simp only [ite_none_right_eq_some, some.injEq]
+  constructor
+  · rintro ⟨w, rfl⟩
+    refine ⟨_, by simp, w⟩
+  · rintro ⟨s', rfl, w⟩
+    simp [length_eq_of_beq w, w]
+
+@[simp] theorem dropSuffix?_nil [BEq α] {s : List α} : dropSuffix? s [] = some s := by
+  simp [dropSuffix?_eq_some_iff]
+
+theorem dropInfix?_go_eq_some_iff [BEq α] {i l acc p s : List α} :
+    dropInfix?.go i l acc = some (p, s) ↔ ∃ p',
+      p = acc.reverse ++ p' ∧
+      -- `i` is an infix up to `==`
+      (∃ i', l = p' ++ i' ++ s ∧ i' == i) ∧
+        -- and there is no shorter prefix for which that is the case
+        (∀ p'' i'' s'', l = p'' ++ i'' ++ s'' → i'' == i → p''.length ≥ p'.length) := by
+  unfold dropInfix?.go
+  split
+  · simp only [isEmpty_iff, ite_none_right_eq_some, some.injEq, Prod.mk.injEq, nil_eq,
+      append_assoc, append_eq_nil_iff, ge_iff_le, and_imp]
+    constructor
+    · rintro ⟨rfl, rfl, rfl⟩
+      simp
+    · rintro ⟨p', rfl, ⟨_, ⟨rfl, rfl, rfl⟩, h⟩, w⟩
+      simp_all
+  · rename_i a t
+    split <;> rename_i h
+    · rw [dropInfix?_go_eq_some_iff]
+      constructor
+      · rintro ⟨p', rfl, ⟨i', rfl, h₂⟩, w⟩
+        refine ⟨a :: p', ?_⟩
+        simp [h₂]
+        intro p'' i'' s'' h₁ h₂
+        rw [cons_eq_append_iff] at h₁
+        obtain (⟨rfl, h₁⟩ | ⟨p'', rfl, h₁⟩) := h₁
+        · rw [append_assoc, ← h₁] at h
+          have := dropPrefix?_append_of_beq s'' h₂
+          simp_all
+        · simpa using w p'' i'' s'' (by simpa using h₁) h₂
+      · rintro ⟨p', rfl, ⟨i', h₁, h₂⟩, w⟩
+        rw [cons_eq_append_iff] at h₁
+        simp at h₁
+        obtain (⟨⟨rfl, rfl⟩, rfl⟩ | ⟨a', h₁, rfl⟩) := h₁
+        · simp only [nil_beq_eq, isEmpty_iff] at h₂
+          simp only [h₂] at h
+          simp at h
+        · rw [append_eq_cons_iff] at h₁
+          obtain (⟨rfl, rfl⟩ | ⟨p', rfl, rfl⟩) := h₁
+          · rw [← cons_append] at h
+            have := dropPrefix?_append_of_beq s h₂
+            simp_all
+          · refine ⟨p', ?_⟩
+            simp only [reverse_cons, append_assoc, singleton_append, append_cancel_left_eq,
+              append_cancel_right_eq, exists_eq_left', ge_iff_le, true_and]
+            refine ⟨h₂, ?_⟩
+            intro p'' i'' s'' h₃ h₄
+            rw [← append_assoc] at h₃
+            rw [h₃] at w
+            simpa using w (a :: p'') i'' s'' (by simp) h₄
+    · rename_i s'
+      simp only [some.injEq, Prod.mk.injEq, append_assoc, ge_iff_le]
+      rw [dropPrefix?_eq_some_iff] at h
+      obtain ⟨p', h, w⟩ := h
+      constructor
+      · rintro ⟨rfl, rfl⟩
+        simpa using ⟨p', by simp_all⟩
+      · rintro ⟨p'', rfl, ⟨i', h₁, h₂⟩, w'⟩
+        specialize w' [] p' s' (by simpa using h) w
+        simp at w'
+        simp [w'] at h₁ ⊢
+        rw [h] at h₁
+        apply append_inj_right h₁
+        replace w := length_eq_of_beq w
+        replace h₂ := length_eq_of_beq h₂
+        simp_all
+
+theorem dropInfix?_eq_some_iff [BEq α] {l i p s : List α} :
+    dropInfix? l i = some (p, s) ↔
+      -- `i` is an infix up to `==`
+      (∃ i', l = p ++ i' ++ s ∧ i' == i) ∧
+        -- and there is no shorter prefix for which that is the case
+        (∀ p' i' s', l = p' ++ i' ++ s' → i' == i → p'.length ≥ p.length) := by
+  unfold dropInfix?
+  rw [dropInfix?_go_eq_some_iff]
+  simp
+
+@[simp] theorem dropInfix?_nil [BEq α] {s : List α} : dropInfix? s [] = some ([], s) := by
+  simp [dropInfix?_eq_some_iff]
+
+/-! ### IsPrefixOf?, IsSuffixOf? -/
+
+@[simp] theorem isSome_isPrefixOf?_eq_isPrefixOf [BEq α] (xs ys : List α) :
+    (xs.isPrefixOf? ys).isSome = xs.isPrefixOf ys := by
+  match xs, ys with
+  | [], _ => simp [List.isPrefixOf?]
+  | _::_, [] => rfl
+  | _::_, _::_ =>
+    simp only [List.isPrefixOf?, List.isPrefixOf]
+    split <;> simp [*, isSome_isPrefixOf?_eq_isPrefixOf]
+
+@[simp] theorem isPrefixOf?_eq_some_iff_append_eq [BEq α] [LawfulBEq α] {xs ys zs : List α} :
+    xs.isPrefixOf? ys = some zs ↔ xs ++ zs = ys := by
+  induction xs generalizing ys with
+  | nil => simp [isPrefixOf?, Eq.comm]
+  | cons => cases ys <;> simp [isPrefixOf?, *]
+
+theorem append_eq_of_isPrefixOf?_eq_some [BEq α] [LawfulBEq α] {xs ys zs : List α}
+    (h : xs.isPrefixOf? ys = some zs) : xs ++ zs = ys := by simp_all
+
+@[simp] theorem isSome_isSuffixOf?_eq_isSuffixOf [BEq α] (xs ys : List α) :
+    (xs.isSuffixOf? ys).isSome = xs.isSuffixOf ys := by
+  simp [List.isSuffixOf?, isSuffixOf]
+
+@[simp] theorem isSuffixOf?_eq_some_iff_append_eq [BEq α] [LawfulBEq α] {xs ys zs : List α} :
+    xs.isSuffixOf? ys = some zs ↔ zs ++ xs = ys := by
+  simp only [isSuffixOf?, map_eq_some_iff, isPrefixOf?_eq_some_iff_append_eq]
+  constructor
+  · intro
+    | ⟨_, h, heq⟩ =>
+      rw [List.reverse_eq_iff] at heq
+      rw [heq] at h
+      rw [← reverse_inj, reverse_append, h]
+  · intro h
+    exists zs.reverse
+    simp [← h]
+
+theorem append_eq_of_isSuffixOf?_eq_some [BEq α] [LawfulBEq α] {xs ys zs : List α}
+    (h : xs.isSuffixOf? ys = some zs) : zs ++ xs = ys := by simp_all
+
+/-! ### finRange -/
+
+theorem get_finRange (i : Fin (finRange n).length) :
+    (finRange n).get i = Fin.cast length_finRange i := by simp
+
+@[simp, grind =]
+theorem finRange_eq_nil_iff : finRange n = [] ↔ n = 0 := by
+  simp [eq_nil_iff_length_eq_zero]
+
+theorem finRange_eq_pmap_range : finRange n = (range n).pmap Fin.mk (by simp) := by
+  apply List.ext_getElem <;> simp [finRange]
+
+@[simp]
+theorem map_get_finRange (l : List α) : (finRange l.length).map l.get = l := by
+  apply ext_getElem <;> simp
+
+@[simp]
+theorem map_getElem_finRange (l : List α) : (finRange l.length).map (l[·.1]) = l := by
+  apply ext_getElem <;> simp
+
+@[simp]
+theorem map_coe_finRange_eq_range : (finRange n).map (↑·) = List.range n := by
+  apply List.ext_getElem <;> simp
+
+/-! ### sum/prod -/
+
+theorem prod_one_cons [Mul α] [One α] [Std.LawfulLeftIdentity (α := α) (· * ·) 1] {l : List α} :
+    (1 :: l).prod = l.prod := by simp [Std.LawfulLeftIdentity.left_id]
+
+theorem prod_pair [Mul α] [One α] [Std.LawfulRightIdentity (α := α) (· * ·) 1] {a b : α} :
+  [a, b].prod = a * b := by simp [Std.LawfulRightIdentity.right_id]
+
+theorem prod_concat [Mul α] [One α] [Std.LawfulIdentity (α := α) (· * ·) 1]
+    [Std.Associative (α := α) (· * ·)] {l : List α} {a : α} :
+    (l.concat a).prod = l.prod * a := by simp [Std.LawfulRightIdentity.right_id]
+
+@[simp, grind =]
+theorem prod_flatten [Mul α] [One α] [Std.LawfulIdentity (α := α) (· * ·) 1]
+    [Std.Associative (α := α) (· * ·)] {l : List (List α)} :
+    l.flatten.prod = (l.map prod).prod := by
+  induction l with simp [*]
+
+theorem sum_zero_cons [Add α] [Zero α] [Std.LawfulLeftIdentity (α := α) (· + ·) 0] {l : List α} :
+    (0 :: l).sum = l.sum := by simp [Std.LawfulLeftIdentity.left_id]
+
+theorem sum_pair [Add α] [Zero α] [Std.LawfulRightIdentity (α := α) (· + ·) 0] {a b : α} :
+  [a, b].sum = a + b := by simp [Std.LawfulRightIdentity.right_id]
+
+theorem sum_concat [Add α] [Zero α] [Std.LawfulIdentity (α := α) (· + ·) 0]
+    [Std.Associative (α := α) (· + ·)] {l : List α} {a : α} :
+    (l.concat a).sum = l.sum + a := by simp [Std.LawfulRightIdentity.right_id]
+
+@[simp, grind =]
+theorem sum_flatten [Add α] [Zero α] [Std.LawfulIdentity (α := α) (· + ·) 0]
+    [Std.Associative (α := α) (· + ·)] {l : List (List α)} :
+    l.flatten.sum = (l.map sum).sum := by
+  induction l with simp [*]
+
+theorem take_succ_drop {l : List α} {n stop : Nat}
+    (h : n < l.length - stop) :
+    (l.drop stop |>.take (n + 1)) = (l.drop stop |>.take n) ++ [l[stop + n]'(by omega)] := by
+  rw [← List.take_append_getElem (by simpa [← List.length_drop] using h)]
+  simp [List.getElem_drop]
+
+/-! ### max!/min! -/
+
+@[simp, grind =]
+theorem max!_eq_max?_getD [Inhabited α] {l : List α} [Max α] :
+    l.max! = (l.max?).getD (default : α) := by rw [max!]; cases l.max? <;> rfl
+
+theorem max!_eq_max_of_ne_nil [Inhabited α] [Max α] (l : List α) (hl : l ≠ []) :
+    l.max! = l.max hl := by
+  grind [List.max?_eq_some_max]
+
+grind_pattern max!_eq_max_of_ne_nil => l.max! where
+  guard l ≠ []
+
+@[simp, grind =] theorem max!_nil [Inhabited α] [Max α] : ([] : List α).max! = default := rfl
+
+@[simp, grind =]
+theorem min!_eq_min?_getD [Inhabited α] {l : List α} [Min α] :
+    l.min! = (l.min?).getD (default : α) := by rw [min!]; cases l.min? <;> rfl
+
+theorem min!_eq_min_of_ne_nil [Inhabited α] [Min α] (l : List α) (hl : l ≠ []) :
+    l.min! = l.min hl := by
+  grind [List.min?_eq_some_min]
+
+grind_pattern min!_eq_min_of_ne_nil => l.min! where
+  guard l ≠ []
+
+@[simp, grind =] theorem min!_nil [Inhabited α] [Min α] : ([] : List α).min! = default := rfl
+
+/-! ### swapAt -/
+
+@[simp, grind =] theorem swapAt_def : swapAt xs i v = (xs[i]?.getD v, xs.set i v) := rfl
+
+/-! ### swap -/
+
+@[simp] theorem swap_nil : ([] : List α).swap i j = [] := rfl
+
+@[simp] theorem swap_cons :
+    (a :: xs).swap (i + 1) (j + 1) = a :: xs.swap i j := rfl
+
+@[simp] theorem swap_cons_zero_left :
+    (a :: xs).swap 0 (j + 1) = xs[j]?.getD a :: xs.set j a := rfl
+
+@[simp] theorem swap_cons_zero_right :
+    (a :: xs).swap (i + 1) 0 = xs[i]?.getD a :: xs.set i a := rfl
+
+theorem swap_eq {xs : List α}  :
+    xs.swap i j = if h : i < xs.length ∧ j < xs.length then
+    (xs.set i xs[j]).set j xs[i] else xs := by induction xs generalizing i j with
+  | nil => simp | cons a xs ih => cases i <;> cases j <;>
+    simp only [swap, ih, length_cons, Nat.add_lt_add_iff_right] <;>
+    split <;> simp_all [set_eq_of_length_le, Nat.not_lt]
+
+@[simp] theorem swap_eq_of_ge_left {xs : List α} (h : xs.length ≤ i) : xs.swap i j = xs := by
+  rw [swap_eq, dite_eq_right (not_and_of_not_left (j < xs.length) (Nat.not_lt_of_ge h))]
+
+@[simp] theorem swap_eq_of_ge_right {xs : List α} (h : xs.length ≤ j) : xs.swap i j = xs := by
+  rw [swap_eq, dite_eq_right (not_and_of_not_right (i < xs.length) (Nat.not_lt_of_ge h))]
+
+theorem swap_eq_of_lt {xs : List α} (hi :  i < xs.length) (hj : j < xs.length) :
+    xs.swap i j = (xs.set i xs[j]).set j xs[i] := by
+  rw [swap_eq, dite_eq_left (And.intro hi hj)]
+
+@[simp, grind =] theorem swap_self {xs : List α} {i : Nat} : xs.swap i i = xs := by
+  obtain (hi | hi) := Nat.lt_or_ge i (xs.length)
+  · rw [swap_eq_of_lt hi hi, set_getElem_self, set_getElem_self]
+  · rw [swap_eq_of_ge_left hi]
+
+@[grind =] theorem swap_comm {xs : List α} {i j : Nat} : xs.swap i j = xs.swap j i := by
+  obtain (hi | hi) := Nat.lt_or_ge i (xs.length)
+  · obtain (hj | hj) := Nat.lt_or_ge j (xs.length)
+    · rw [swap_eq_of_lt hi hj, swap_eq_of_lt hj hi]
+      obtain (rfl | hij) := Decidable.em (i = j)
+      · rfl
+      · exact List.set_comm _ _ hij
+    · rw [swap_eq_of_ge_right hj, swap_eq_of_ge_left hj]
+  · rw [swap_eq_of_ge_left hi, swap_eq_of_ge_right hi]
+
+@[simp, grind =] theorem length_swap {xs : List α} : (xs.swap i j).length = xs.length := by
+  obtain (hi | hi) := Nat.lt_or_ge i (xs.length)
+  · obtain (hj | hj) := Nat.lt_or_ge j (xs.length)
+    · rw [swap_eq_of_lt hi hj, length_set, length_set]
+    · rw [swap_eq_of_ge_right hj]
+  · rw [swap_eq_of_ge_left hi]
+
+theorem getElem_swap_left {xs : List α} {i j : Nat} (hi : i < (xs.swap i j).length) :
+    (xs.swap i j)[i] = if hj : j < xs.length then xs[j] else xs[i]'(length_swap ▸ hi) := by
+  obtain (hj | hj) := Nat.lt_or_ge j xs.length
+  · simp only [swap_eq_of_lt (length_swap ▸ hi) hj, hj, getElem_set, dite_true]
+    split <;> simp_all
+  · simp [swap_eq_of_ge_right hj, Nat.not_lt_of_ge hj]
+
+theorem getElem_swap_right {xs : List α} {i j : Nat} (hj : j < (xs.swap i j).length) :
+    (xs.swap i j)[j] = if hi : i < xs.length then xs[i] else xs[j]'(length_swap ▸ hj) := by
+  simp [swap_comm (i := i), getElem_swap_left]
+
+@[simp] theorem getElem_swap_of_ne {xs : List α} {i j k : Nat} (hik : k ≠ i) (hjk : k ≠ j)
+    (hk : k < (xs.swap i j).length) : (xs.swap i j)[k] = xs[k]'(length_swap ▸ hk) := by
+  obtain (hi | hi) := Nat.lt_or_ge i (xs.length)
+  · obtain (hj | hj) := Nat.lt_or_ge j (xs.length)
+    · simp only [swap_eq_of_lt hi hj, getElem_set, hik.symm, hjk.symm, ite_false]
+    · exact getElem_congr_coll (swap_eq_of_ge_right hj)
+  · exact getElem_congr_coll (swap_eq_of_ge_left hi)
+
+@[simp] theorem getElem_swap_left_of_lt {xs : List α} {i j : Nat} (hj : j < xs.length)
+    (hi : i < (xs.swap i j).length) : (xs.swap i j)[i] = xs[j] := by
+  rw [getElem_swap_left, dite_eq_left hj]
+
+@[simp] theorem getElem_swap_right_of_lt {xs : List α} {i j : Nat} (hi : i < xs.length)
+    (hj : j < (xs.swap i j).length) : (xs.swap i j)[j] = xs[i] := by
+  rw [getElem_swap_right, dite_eq_left hi]
+
+@[grind =]
+theorem getElem_swap {xs : List α} {i j k : Nat}
+    (hk : k < (xs.swap i j).length) : (xs.swap i j)[k] =
+    if h₁ : k = i ∧ j < xs.length then xs[j] else if h₂ : k = j ∧ i < xs.length then xs[i]
+    else xs[k]'(length_swap ▸ hk) := by
+  obtain (rfl | hi) := Decidable.em (k = i)
+  · simp only [getElem_swap_left, true_and]
+    exact dite_congr rfl (fun _ => rfl) (by simp)
+  · obtain (rfl | hj) := Decidable.em (k = j)
+    · simp [getElem_swap_right, hi]
+    · simp [getElem_swap_of_ne, hi, hj]
+
+@[simp, grind =] theorem swap_swap {xs : List α} {i j : Nat} : (xs.swap i j).swap i j = xs :=
+  ext_getElem (by simp) (by grind)
+
+@[simp, grind =] theorem swap_swap_flip {xs : List α} {i j : Nat} :
+    (xs.swap i j).swap j i = xs := swap_comm.trans swap_swap

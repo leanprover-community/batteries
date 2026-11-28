@@ -3,7 +3,11 @@ Copyright (c) 2018 Mario Carneiro. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro, James Gallicchio
 -/
-import Batteries.Data.List.Count
+module
+
+public import Batteries.Data.List.Basic
+
+public section
 
 /-!
 # Pairwise relations on a list
@@ -29,18 +33,6 @@ namespace List
 
 /-! ### Pairwise -/
 
-@[deprecated pairwise_iff_forall_sublist (since := "2023-09-18")]
-theorem pairwise_of_reflexive_on_dupl_of_forall_ne [DecidableEq α] {l : List α} {r : α → α → Prop}
-    (hr : ∀ a, 1 < count a l → r a a) (h : ∀ a ∈ l, ∀ b ∈ l, a ≠ b → r a b) : l.Pairwise r := by
-  apply pairwise_iff_forall_sublist.mpr
-  intro a b hab
-  if heq : a = b then
-    cases heq; apply hr
-    rwa [show [a,a] = replicate 2 a from rfl, ← le_count_iff_replicate_sublist] at hab
-  else
-    apply h <;> try (apply hab.subset; simp)
-    exact heq
-
 theorem pairwise_iff_get : Pairwise R l ↔ ∀ (i j) (_hij : i < j), R (get l i) (get l j) := by
   rw [pairwise_iff_getElem]
   constructor <;> intro h
@@ -54,10 +46,10 @@ theorem pairwise_iff_get : Pairwise R l ↔ ∀ (i j) (_hij : i < j), R (get l i
 @[simp] theorem pwFilter_nil [DecidableRel R] : pwFilter R [] = [] := rfl
 
 @[simp] theorem pwFilter_cons_of_pos [DecidableRel (α := α) R] {a : α} {l : List α}
-    (h : ∀ b ∈ pwFilter R l, R a b) : pwFilter R (a :: l) = a :: pwFilter R l := if_pos h
+    (h : ∀ b ∈ pwFilter R l, R a b) : pwFilter R (a :: l) = a :: pwFilter R l := ite_eq_left h
 
 @[simp] theorem pwFilter_cons_of_neg [DecidableRel (α := α) R] {a : α} {l : List α}
-    (h : ¬∀ b ∈ pwFilter R l, R a b) : pwFilter R (a :: l) = pwFilter R l := if_neg h
+    (h : ¬∀ b ∈ pwFilter R l, R a b) : pwFilter R (a :: l) = pwFilter R l := ite_eq_right h
 
 theorem pwFilter_map [DecidableRel (α := α) R] (f : β → α) :
     ∀ l : List β, pwFilter R (map f l) = map f (pwFilter (fun x y => R (f x) (f y)) l)
@@ -65,7 +57,7 @@ theorem pwFilter_map [DecidableRel (α := α) R] (f : β → α) :
   | x :: xs => by
     if h : ∀ b ∈ pwFilter R (map f xs), R (f x) b then
       have h' : ∀ b : β, b ∈ pwFilter (fun x y : β => R (f x) (f y)) xs → R (f x) (f b) :=
-        fun b hb => h _ (by rw [pwFilter_map f xs]; apply mem_map_of_mem _ hb)
+        fun b hb => h _ (by rw [pwFilter_map f xs]; apply mem_map_of_mem hb)
       rw [map, pwFilter_cons_of_pos h, pwFilter_cons_of_pos h', pwFilter_map f xs, map]
     else
       rw [map, pwFilter_cons_of_neg h, pwFilter_cons_of_neg ?_, pwFilter_map f xs]
@@ -77,7 +69,7 @@ theorem pwFilter_sublist [DecidableRel (α := α) R] : ∀ l : List α, pwFilter
   | [] => nil_sublist _
   | x :: l =>
     if h : ∀ y ∈ pwFilter R l, R x y then
-      pwFilter_cons_of_pos h ▸ (pwFilter_sublist l).cons₂ _
+      pwFilter_cons_of_pos h ▸ (pwFilter_sublist l).cons_cons _
     else
       pwFilter_cons_of_neg h ▸ Sublist.cons _ (pwFilter_sublist l)
 
@@ -111,7 +103,7 @@ theorem forall_mem_pwFilter [DecidableRel (α := α) R]
     (∀ b ∈ pwFilter R l, R a b) ↔ ∀ b ∈ l, R a b := by
   refine ⟨?_, fun h b hb => h _ <| pwFilter_subset (R := R) _ hb⟩
   induction l with
-  | nil => exact fun _ _ h => (not_mem_nil _ h).elim
+  | nil => exact fun _ _ h => (not_mem_nil h).elim
   | cons x l IH =>
     simp only [forall_mem_cons]
     if h : ∀ y ∈ pwFilter R l, R x y then

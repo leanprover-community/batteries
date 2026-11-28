@@ -3,8 +3,12 @@ Copyright (c) 2023 Kyle Miller. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Kyle Miller
 -/
-import Lean.Elab.Command
-import Lean.PrettyPrinter
+module
+
+public meta import Lean.Elab.Command
+import Lean.Exception
+
+public meta section
 
 /-! # `#instances` command
 
@@ -35,7 +39,7 @@ elab (name := instancesCmd) tk:"#instances " stx:term : command => runTermElabM 
     let some className ← isClass? type
       | throwErrorAt stx "type class instance expected{indentExpr type}"
     let globalInstances ← getGlobalInstancesIndex
-    let result ← globalInstances.getUnify type tcDtConfig
+    let result ← globalInstances.getUnify type
     let erasedInstances ← getErasedInstances
     let mut msgs := #[]
     for e in result.insertionSort fun e₁ e₂ => e₁.priority < e₂.priority do

@@ -3,8 +3,16 @@ Copyright (c) 2021 Shing Tak Lam. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Shing Tak Lam, Daniel Selsam, Mario Carneiro
 -/
+module
+
+public meta import Lean.Elab.Command
+public meta import Lean.Elab.ConfigEval.Basic
 import Batteries.Lean.Util.EnvSearch
-import Lean.Elab.Tactic.Config
+import Lean.Elab.ConfigEval.Commands
+public meta import Lean.Elab.ConfigEval.DeriveEvalConfigItem -- shake: keep
+import Lean.Message
+
+public meta section
 
 namespace Batteries.Tactic
 open Lean Elab Command
@@ -27,7 +35,7 @@ structure PrintPrefixConfig where
   internals : Bool := false
 
 /-- Function elaborating `Config`. -/
-declare_config_elab elabPrintPrefixConfig PrintPrefixConfig
+declare_command_config_elab elabPrintPrefixConfig PrintPrefixConfig
 
 /--
 `reverseName name` reverses the components of a name.
@@ -53,6 +61,8 @@ private def takeNameSuffix (cnt : Nat) (name : Name) (pre : Name := .anonymous) 
 private def matchName (opts : PrintPrefixConfig)
                       (pre : Name) (cinfo : ConstantInfo) : MetaM Bool := do
   let name := cinfo.name
+  unless (← hasConst name) do  -- some compiler decls are not known to the elab env, ignore them
+    return false
   let preCnt := pre.getNumParts
   let nameCnt := name.getNumParts
   if preCnt > nameCnt then return false
@@ -108,12 +118,13 @@ by setting `showTypes` to `false`:
 The complete set of flags can be seen in the documentation
 for `Lean.Elab.Command.PrintPrefixConfig`.
 -/
-elab (name := printPrefix) "#print" tk:"prefix"
-    cfg:(Lean.Parser.Tactic.config)? name:ident : command => liftTermElabM do
-  let nameId := name.getId
-  let opts ← elabPrintPrefixConfig (mkOptionalNode cfg)
-  let mut msgs ← matchingConstants opts nameId
-  if msgs.isEmpty then
-    if let [name] ← resolveGlobalConst name then
-      msgs ← matchingConstants opts name
-  logInfoAt tk (.joinSep msgs.toList "")
+elab (name := printPrefix) tk:"#print " colGt "prefix"
+    cfg:Lean.Parser.Tactic.optConfig name:(ident)? : command => do
+  if let some name := name then
+    let opts ← elabPrintPrefixConfig cfg
+    liftTermElabM do
+      let mut msgs ← matchingConstants opts name.getId
+      if msgs.isEmpty then
+        if let [name] ← resolveGlobalConst name then
+          msgs ← matchingConstants opts name
+      logInfoAt tk (.joinSep msgs.toList "")

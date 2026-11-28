@@ -3,8 +3,12 @@ Copyright (c) 2023 Mario Carneiro. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro
 -/
-import Lean.Server.CodeActions
-import Batteries.CodeAction.Basic
+module
+
+public meta import Lean.Server.CodeActions.Provider
+import Lean.Elab.InfoTree.Types
+
+public meta section
 
 /-!
 # Code action for @[deprecated] replacements
@@ -14,8 +18,10 @@ This is an opt-in mechanism for making machine-applicable `@[deprecated]` defini
 whenever the deprecation lint also fires, allowing the user to replace the usage of the deprecated
 constant.
 -/
-namespace Std
-open Lean Elab Server Lsp RequestM
+
+namespace Batteries
+
+open Lean Elab Server Lsp RequestM CodeAction
 
 /-- An environment extension for identifying `@[deprecated]` definitions which can be auto-fixed -/
 initialize machineApplicableDeprecated : TagDeclarationExtension ← mkTagDeclarationExtension

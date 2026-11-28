@@ -3,7 +3,12 @@ Copyright (c) 2021 Mario Carneiro. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro
 -/
-import Batteries.Data.UnionFind.Basic
+module
+
+public import Batteries.Data.UnionFind.Basic
+import Batteries.Tactic.SeqFocus
+
+public section
 
 namespace Batteries.UnionFind
 
@@ -16,9 +21,9 @@ namespace Batteries.UnionFind
 
 @[simp] theorem parentD_push {arr : Array UFNode} :
     parentD (arr.push ⟨arr.size, 0⟩) a = parentD arr a := by
-  simp [parentD]; split <;> split <;> try simp [Array.get_push, *]
+  simp [parentD]; split <;> split <;> try simp [Array.getElem_push, *]
   · next h1 h2 =>
-    simp [Nat.lt_succ] at h1 h2
+    simp [Nat.lt_succ_iff] at h1 h2
     exact Nat.le_antisymm h2 h1
   · next h1 h2 => cases h1 (Nat.lt_succ_of_lt h2)
 
@@ -26,7 +31,7 @@ namespace Batteries.UnionFind
 
 @[simp] theorem rankD_push {arr : Array UFNode} :
     rankD (arr.push ⟨arr.size, 0⟩) a = rankD arr a := by
-  simp [rankD]; split <;> split <;> try simp [Array.get_push, *]
+  simp [rankD]; split <;> split <;> try simp [Array.getElem_push, *]
   next h1 h2 => cases h1 (Nat.lt_succ_of_lt h2)
 
 @[simp] theorem rank_push {m : UnionFind} : m.push.rank a = m.rank a := by simp [rank]
@@ -43,12 +48,12 @@ theorem parentD_linkAux {self} {x y : Fin self.size} :
     if x.1 = y then
       parentD self i
     else
-      if (self.get y).rank < (self.get x).rank then
+      if self[y.1].rank < self[x.1].rank then
         if y = i then x else parentD self i
       else
         if x = i then y else parentD self i := by
   dsimp only [linkAux]; split <;> [rfl; split] <;> [rw [parentD_set]; split] <;> rw [parentD_set]
-  split <;> [(subst i; rwa [if_neg, parentD_eq]); rw [parentD_set]]
+  split <;> [(subst i; rwa [ite_eq_right, parentD_eq]); rw [parentD_set]]
 
 theorem parent_link {self} {x y : Fin self.size} (yroot) {i} :
     (link self x y yroot).parent i =
@@ -68,7 +73,7 @@ theorem root_link {self : UnionFind} {x y : Fin self.size}
       if self.rootD i = x ∨ self.rootD i = y then r.1 else self.rootD i := by
   if h : x.1 = y then
     refine ⟨x, .inl rfl, fun i => ?_⟩
-    rw [rootD_ext (m2 := self) (fun _ => by rw [parent_link, if_pos h])]
+    rw [rootD_ext (m2 := self) (fun _ => by rw [parent_link, ite_eq_left h])]
     split <;> [obtain _ | _ := ‹_› <;> simp [*]; rfl]
   else
   have {x y : Fin self.size}
@@ -80,7 +85,7 @@ theorem root_link {self : UnionFind} {x y : Fin self.size}
         m.rootD i = if self.rootD i = x ∨ self.rootD i = y then x.1 else self.rootD i := by
       if h : m.parent i = i then
         rw [rootD_eq_self.2 h]; rw [hm i] at h; split at h
-        · rw [if_pos, h]; simp [← h, rootD_eq_self, xroot]
+        · rw [ite_eq_left, h]; simp [← h, rootD_eq_self, xroot]
         · rw [rootD_eq_self.2 ‹_›]; split <;> [skip; rfl]
           next h' => exact h'.resolve_right (Ne.symm ‹_›)
       else
@@ -97,8 +102,8 @@ theorem root_link {self : UnionFind} {x y : Fin self.size}
       this yroot xroot fun i => by simp [parent_link, h, hr]
 
 nonrec theorem Equiv.rfl : Equiv self a a := rfl
-theorem Equiv.symm : Equiv self a b → Equiv self b a := .symm
-theorem Equiv.trans : Equiv self a b → Equiv self b c → Equiv self a c := .trans
+nonrec theorem Equiv.symm : Equiv self a b → Equiv self b a := .symm
+nonrec theorem Equiv.trans : Equiv self a b → Equiv self b c → Equiv self a c := .trans
 
 @[simp] theorem equiv_empty : Equiv empty a b ↔ a = b := by simp [Equiv]
 
@@ -123,10 +128,10 @@ theorem equiv_link {self : UnionFind} {x y : Fin self.size}
       Equiv self a b ∨ Equiv self a x ∧ Equiv self y b ∨ Equiv self a y ∧ Equiv self x b := by
     simp [Equiv, hm, xroot, yroot]
     by_cases h1 : rootD self a = x <;> by_cases h2 : rootD self b = x <;>
-      simp [h1, h2, imp_false, Decidable.not_not]
-    · simp [h2, Ne.symm h2]; split <;> simp [@eq_comm _ _ (rootD self b), *]
+      simp [h1, h2, imp_false, Decidable.not_not, -left_eq_ite_iff]
+    · simp [Ne.symm h2, -left_eq_ite_iff]; split <;> simp [@eq_comm _ _ (rootD self b), *]
     · by_cases h1 : rootD self a = y <;> by_cases h2 : rootD self b = y <;>
-        simp [h1, h2, @eq_comm _ _ (rootD self b), *]
+        simp [@eq_comm _ _ (rootD self b), *]
   obtain ⟨r, ha, hr⟩ := root_link xroot yroot; revert hr
   rw [← rootD_eq_self] at xroot yroot
   obtain rfl | rfl := ha

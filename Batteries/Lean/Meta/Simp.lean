@@ -1,10 +1,15 @@
 /-
-Copyright (c) 2022 Scott Morrison. All rights reserved.
+Copyright (c) 2022 Kim Morrison. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Scott Morrison, Gabriel Ebner, Floris van Doorn
+Authors: Kim Morrison, Gabriel Ebner, Floris van Doorn
 -/
-import Lean.Elab.Tactic.Simp
-import Batteries.Tactic.OpenPrivate
+module
+
+public import Lean.Elab.Tactic.Simp
+import all Lean.Elab.Tactic.Simp  -- for accessing `mkDischargeWrapper`
+
+
+public section
 
 /-!
 # Helper functions for using the simplifier.
@@ -28,10 +33,8 @@ def mkEqSymm (e : Expr) (r : Simp.Result) : MetaM Simp.Result :=
 def mkCast (r : Simp.Result) (e : Expr) : MetaM Expr := do
   mkAppM ``cast #[← r.getProof, e]
 
-export private mkDischargeWrapper from Lean.Elab.Tactic.Simp
-
 /-- Construct a `Simp.DischargeWrapper` from the `Syntax` for a `simp` discharger. -/
-add_decl_doc mkDischargeWrapper
+nonrec def mkDischargeWrapper := mkDischargeWrapper
 
 -- copied from core
 /--
@@ -55,26 +58,11 @@ def mkSimpContext' (simpTheorems : SimpTheorems) (stx : Syntax) (eraseLocal : Bo
     pure simpTheorems
   let simprocs ← if simpOnly then pure {} else Simp.getSimprocs
   let congrTheorems ← Meta.getSimpCongrTheorems
-  let r ← elabSimpArgs stx[4] (eraseLocal := eraseLocal) (kind := kind) (simprocs := #[simprocs]) {
-    config       := (← elabSimpConfig stx[1] (kind := kind))
-    simpTheorems := #[simpTheorems], congrTheorems
-  }
-  if !r.starArg || ignoreStarArg then
-    return { r with dischargeWrapper }
-  else
-    let ctx := r.ctx
-    let mut simpTheorems := ctx.simpTheorems
-    let simprocs := r.simprocs
-    /-
-    When using `zeta := false`, we do not expand let-declarations when using `[*]`.
-    Users must explicitly include it in the list.
-    -/
-    let hs ← getPropHyps
-    for h in hs do
-      unless simpTheorems.isErased (.fvar h) do
-        simpTheorems ← simpTheorems.addTheorem (.fvar h) (← h.getDecl).toExpr
-    let ctx := { ctx with simpTheorems }
-    return { ctx, simprocs, dischargeWrapper }
+  let { config, userConfig } ← elabSimpConfig stx[1] (kind := kind)
+  let ctx ← Simp.mkContext config #[simpTheorems] congrTheorems userConfig
+  let r ← elabSimpArgs stx[4] (simprocs := #[simprocs]) ctx eraseLocal kind
+    (ignoreStarArg := ignoreStarArg)
+  return { r with dischargeWrapper }
 
 
 end Simp

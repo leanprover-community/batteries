@@ -3,7 +3,12 @@ Copyright (c) 2023 Mario Carneiro. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro
 -/
-import Lean.Server.CodeActions.Basic
+module
+
+public import Lean.Server.CodeActions.Basic
+import Lean.Compiler.IR.CompilerM
+
+public section
 
 /-!
 # Initial setup for code action attributes
@@ -14,7 +19,7 @@ import Lean.Server.CodeActions.Basic
 * Attribute `@[tactic_code_action]` collects code actions which will be called
   on each occurrence of a tactic.
 -/
-namespace Std.CodeAction
+namespace Batteries.CodeAction
 
 open Lean Elab Server Lsp RequestM Snapshots
 
@@ -63,7 +68,7 @@ def TacticCodeActions.insert (self : TacticCodeActions)
     { self with onAnyTactic := self.onAnyTactic.push action }
   else
     { self with onTactic := tacticKinds.foldl (init := self.onTactic) fun m a =>
-        m.insert a ((m.findD a #[]).push action) }
+        m.insert a ((m.getD a #[]).push action) }
 
 /-- An extension which collects all the tactic code actions. -/
 initialize tacticSeqCodeActionExt :
