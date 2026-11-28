@@ -113,3 +113,19 @@ theorem getMsbD_ofFnBE (f : Fin n → Bool) (i) :
 theorem msb_ofFnBE (f : Fin n → Bool) :
     (ofFnBE f).msb = if h : n ≠ 0 then f ⟨0, Nat.zero_lt_of_ne_zero h⟩ else false := by
   grind
+
+/-! ### rotateLeft, rotateRight -/
+
+@[simp] theorem rotateRight_rotateLeft (x : BitVec w) (n : Nat) :
+    (x.rotateLeft n).rotateRight n = x := by
+  ext i hi
+  have := Nat.mod_lt n (show 0 < w by omega)
+  simp only [getElem_rotateRight, getElem_rotateLeft]
+  split <;> split <;> first | (congr 1; omega) | omega
+
+@[simp] theorem rotateLeft_rotateRight (x : BitVec w) (n : Nat) :
+    (x.rotateRight n).rotateLeft n = x := by
+  ext i hi
+  have := Nat.mod_lt n (show 0 < w by omega)
+  simp only [getElem_rotateRight, getElem_rotateLeft]
+  split <;> split <;> first | (congr 1; omega) | omega
