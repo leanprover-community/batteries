@@ -46,7 +46,7 @@ theorem toList_drop (as: Array α) (n : Nat) :
 
 /-! ### back -/
 
-@[simp] theorem back_push {xs : Array α} {x : α} : (xs.push x).back (by simp) = x := by
+@[simp] theorem back_push {xs : Array α} {x : α} : (xs.push x).back = x := by
   simp [back_eq_getElem]
 
 /-! ### set -/
