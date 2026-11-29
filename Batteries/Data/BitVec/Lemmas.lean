@@ -119,13 +119,11 @@ theorem msb_ofFnBE (f : Fin n → Bool) :
 @[simp] theorem rotateRight_rotateLeft (x : BitVec w) (n : Nat) :
     (x.rotateLeft n).rotateRight n = x := by
   ext i hi
-  have := Nat.mod_lt n (show 0 < w by omega)
   simp only [getElem_rotateRight, getElem_rotateLeft]
-  split <;> split <;> first | (congr 1; omega) | omega
+  grind
 
 @[simp] theorem rotateLeft_rotateRight (x : BitVec w) (n : Nat) :
     (x.rotateRight n).rotateLeft n = x := by
   ext i hi
-  have := Nat.mod_lt n (show 0 < w by omega)
   simp only [getElem_rotateRight, getElem_rotateLeft]
-  split <;> split <;> first | (congr 1; omega) | omega
+  grind
