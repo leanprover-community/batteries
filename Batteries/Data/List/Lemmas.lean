@@ -148,16 +148,16 @@ theorem removeAll_cons_notin_rest {α} [DecidableEq α] (xs ys : List α) (y : �
 
 /-! ### eraseDupsBy, eraseDups -/
 
-theorem eraseDupsBy_sublist (r : α → α → Bool) : ∀ {l : List α}, l.eraseDupsBy r <+ l
+theorem eraseDupsBy_sublist {r : α → α → Bool} : ∀ {l : List α}, l.eraseDupsBy r <+ l
   | [] => .slnil
   | a :: l => by
     rw [eraseDupsBy_cons]
-    exact (eraseDupsBy_sublist r |>.trans filter_sublist).cons_cons a
+    exact (eraseDupsBy_sublist.trans filter_sublist).cons_cons a
 termination_by l => l.length
 decreasing_by exact Nat.lt_succ_of_le (length_filter_le ..)
 
 theorem eraseDups_sublist [BEq α] {l : List α} : l.eraseDups <+ l :=
-  eraseDupsBy_sublist _
+  eraseDupsBy_sublist
 
 theorem nodup_eraseDups [BEq α] [LawfulBEq α] : ∀ {l : List α}, l.eraseDups.Nodup
   | [] => nodup_nil
