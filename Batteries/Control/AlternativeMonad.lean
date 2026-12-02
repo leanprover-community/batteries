@@ -5,14 +5,13 @@ Authors: Devon Tuma
 -/
 module
 
-public import Batteries.Control.Lemmas
-public import Batteries.Control.OptionT
 import all Init.Control.Option
 import all Init.Control.State
 import all Init.Control.Reader
 import all Init.Control.StateRef
+import Batteries.Control.Lemmas
 
-@[expose] public section
+public section
 
 
 /-!
@@ -197,9 +196,9 @@ instance [AlternativeMonad m] : AlternativeMonad (StateRefT' ω σ m) where
 
 instance [AlternativeMonad m] [LawfulAlternative m] :
     LawfulAlternative (StateRefT' ω σ m) :=
-  inferInstanceAs (LawfulAlternative (ReaderT _ _))
+  inferInstanceAs (LawfulAlternative (ReaderT (ST.Ref ω σ) m))
 
 instance [AlternativeMonad m] : LawfulAlternativeLift m (StateRefT' ω σ m) :=
-  inferInstanceAs (LawfulAlternativeLift m (ReaderT _ _))
+  inferInstanceAs (LawfulAlternativeLift m (ReaderT (ST.Ref ω σ) m))
 
 end StateRefT'

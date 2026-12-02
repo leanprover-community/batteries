@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joe Hendrix
 -/
 import Batteries
+import Lean.Elab.ParseImportsFast
 
 /-!
 This test checks that all directories in `Batteries/Data/` have corresponding
@@ -50,7 +51,7 @@ partial def addModulesIn (recurse : Bool) (prev : Array Name) (root : Name := .a
     if ← entry.path.isDir then
       if recurse then
         r ← addModulesIn recurse r (root.mkStr entry.fileName) entry.path
-    else
+    else if FilePath.extension entry.fileName == some "lean" then
       let .some mod := FilePath.fileStem entry.fileName
         | continue
       r := r.push (root.mkStr mod)
@@ -62,8 +63,13 @@ def modulePath (name : Name) : FilePath :=
 
 def writeImportModule (path : FilePath) (imports : Array Name) : IO Unit := do
   let imports := imports.qsort (·.toString < ·.toString)
-  let lines := imports.map (s!"public import {·}\n")
-  let contents := String.join ("module\n" :: "\n" :: lines.toList)
+  let metaImports ← if ← path.pathExists then
+      pure <| (← Lean.parseImports' (← IO.FS.readFile path) path.toString).imports
+        |>.filter (·.isMeta) |>.map (·.module)
+    else pure #[]
+  let lines := imports.map fun m =>
+    s!"public {if metaImports.contains m then "meta " else ""}import {m}\n"
+  let contents := String.join ("module -- deprecated_module: ignore\n" :: "\n" :: lines.toList)
   IO.println s!"Generating {path}"
   IO.FS.writeFile path contents
 

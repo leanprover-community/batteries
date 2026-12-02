@@ -6,6 +6,8 @@ Authors: Siddhartha Gadgil, Mario Carneiro
 module
 
 public meta import Lean.Elab.Tactic.ElabTerm
+public meta import Lean.Meta.Basic
+import Lean.Meta.AppBuilder
 
 public meta section
 
@@ -28,7 +30,7 @@ initialize registerTraceClass `Tactic.trans
 initialize transExt :
     SimpleScopedEnvExtension (Name × Array DiscrTree.Key) (DiscrTree Name) ←
   registerSimpleScopedEnvExtension {
-    addEntry := fun dt (n, ks) => dt.insertCore ks n
+    addEntry := fun dt (n, ks) => dt.insertKeyValue ks n
     initial := {}
   }
 

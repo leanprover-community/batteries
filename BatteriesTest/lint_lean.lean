@@ -1,4 +1,4 @@
-import Batteries.Tactic.Lint
+import Batteries.Linter
 
 /-!
 This test file runs the environment linters set up in Batteries on the core Lean4 repository.
@@ -12,9 +12,6 @@ but it is useful to run locally to see what the linters would catch.
 -- but if we move the environment linters up to Lean,
 -- these nolints should be installed there.
 -- (And in the meantime you can "manually" ignore them!)
--- attribute [nolint dupNamespace] Lean.Elab.Tactic.Tactic
--- attribute [nolint dupNamespace] Lean.Parser.Parser Lean.Parser.Parser.rec Lean.Parser.Parser.mk
---   Lean.Parser.Parser.info Lean.Parser.Parser.fn
 -- attribute [nolint explicitVarsOfIff] Iff.refl
 
 /-! Failing lints that need work. -/

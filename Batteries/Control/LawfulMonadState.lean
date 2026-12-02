@@ -6,7 +6,7 @@ Authors: Devon Tuma, Quang Dao
 module
 import all Init.Control.StateRef
 
-@[expose] public section
+public section
 
 /-!
 # Laws for Monads with State
@@ -222,4 +222,4 @@ instance {m σ ρ} [Monad m] [LawfulMonad m] [MonadStateOf σ m] [LawfulMonadSta
 
 instance {m ω σ} [Monad m] [LawfulMonad m] [MonadStateOf σ m] [LawfulMonadStateOf σ m] :
     LawfulMonadStateOf σ (StateRefT' ω σ m) :=
-  inferInstanceAs (LawfulMonadStateOf σ (ReaderT _ _))
+  inferInstanceAs (LawfulMonadStateOf σ (ReaderT (ST.Ref ω σ) m))

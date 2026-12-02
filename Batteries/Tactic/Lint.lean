@@ -1,6 +1,5 @@
-module
+module -- shake: keep-all
 
-public meta import Batteries.Tactic.Lint.Misc
-public meta import Batteries.Tactic.Lint.Simp
-public meta import Batteries.Tactic.Lint.TypeClass
-public meta import Batteries.Tactic.Lint.Frontend
+public import Batteries.Linter
+
+deprecated_module (since := "2026-10-10")
