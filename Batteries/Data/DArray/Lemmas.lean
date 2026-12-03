@@ -134,6 +134,154 @@ theorem pop_push {α : Fin n → Type u} {β : Type u} (a : DArray n α) (v : β
     rw [fget_pop]
     exact (heq_of_eq (fget_push_lt a v (i := i.castSucc) i.isLt)).trans (cast_heq ..)
 
+/-! ### mk -/
+
+theorem mk_inj {α : Fin n → Type u} {f g : (i : Fin n) → α i} : mk f = mk g ↔ f = g := by
+  refine ⟨fun h => funext fun i => ?_, congrArg _⟩
+  rw [← fget_mk f, h, fget_mk]
+
+/-! ### fset and modify -/
+
+theorem fget_fset_eq_dite (a : DArray n α) (i j : Fin n) (v : α i) :
+    (a.fset i v).fget j = if h : i = j then h ▸ v else a.fget j := by
+  simp [DArray.fset, DArray.get]
+
+theorem fget_modify_eq_dite (a : DArray n α) (i j : Fin n) (t : α i → α i) :
+    (a.modify i t).fget j = if h : i = j then h ▸ t (a.fget i) else a.fget j :=
+  fget_fset_eq_dite ..
+
+theorem fset_modify_self (a : DArray n α) (i : Fin n) (t : α i → α i) (v : α i) :
+    (a.modify i t).fset i v = a.fset i v := by
+  simp [modify_eq]
+
+theorem modify_id (a : DArray n α) (i : Fin n) : a.modify i id = a := by
+  simp [modify_eq]
+
+theorem modify_modify (a : DArray n α) (i : Fin n) (s t : α i → α i) :
+    (a.modify i s).modify i t = a.modify i fun x => t (s x) := by
+  simp [modify_eq]
+
+theorem modify_comm (a : DArray n α) (h : i ≠ j) (s : α i → α i) (t : α j → α j) :
+    (a.modify i s).modify j t = (a.modify j t).modify i s := by
+  simp only [modify_eq, fget_fset_ne _ _ h, fget_fset_ne _ _ h.symm]
+  exact fset_comm _ h ..
+
+theorem modify_fset_ne (a : DArray n α) (h : i ≠ j) (v : α i) (t : α j → α j) :
+    (a.fset i v).modify j t = (a.modify j t).fset i v := by
+  simp only [modify_eq, fget_fset_ne _ _ h]
+  exact fset_comm _ h ..
+
+/-! ### push and pop -/
+
+theorem fget_push_castSucc {α : Fin n → Type u} {β : Type u} (a : DArray n α) (v : β) (i : Fin n) :
+    (a.push v).fget i.castSucc = cast (Push_of_lt (i := i.castSucc) i.isLt).symm (a.fget i) :=
+  fget_push_lt a v (i := i.castSucc) i.isLt
+
+theorem Push_Pop {α : Fin (n+1) → Type u} : Push (Pop α) (α (Fin.last n)) = α := by
+  funext i
+  if h : i.val < n then
+    exact Push_of_lt h
+  else
+    cases (Fin.ext (Nat.le_antisymm (Nat.le_of_lt_succ i.isLt) (Nat.not_lt.1 h)) : i = Fin.last n)
+    exact Push_of_not_lt h
+
+theorem push_pop {α : Fin (n+1) → Type u} (a : DArray (n+1) α) :
+    a.pop.push (a.fget (Fin.last n)) ≍ a :=
+  heq_of_fget Push_Pop fun i => by
+    if h : i.val < n then
+      rw [fget_push_lt _ _ h, fget_pop]
+      exact cast_heq ..
+    else
+      cases (Fin.ext (Nat.le_antisymm (Nat.le_of_lt_succ i.isLt) (Nat.not_lt.1 h)) : i = Fin.last n)
+      rw [fget_push_last]
+      exact cast_heq ..
+
+theorem push_inj {α : Fin n → Type u} {β : Type u} {a b : DArray n α} {v w : β} :
+    a.push v = b.push w ↔ a = b ∧ v = w := by
+  refine ⟨fun h => ⟨DArray.ext fun i => ?_, ?_⟩, fun ⟨h, h'⟩ => h ▸ h' ▸ rfl⟩
+  · have := congrArg (fun a => DArray.fget a i.castSucc) h
+    simp only [fget_push_castSucc] at this
+    exact eq_of_heq <| (cast_heq ..).symm.trans <| (heq_of_eq this).trans (cast_heq ..)
+  · have := congrArg (fun a => DArray.fget a (Fin.last n)) h
+    simp only [fget_push_last] at this
+    exact eq_of_heq <| (cast_heq ..).symm.trans <| (heq_of_eq this).trans (cast_heq ..)
+
+@[simp]
+theorem pop_fset_last {α : Fin (n+1) → Type u} (a : DArray (n+1) α) (v : α (Fin.last n)) :
+    (a.fset (Fin.last n) v).pop = a.pop := by
+  ext i
+  rw [fget_pop, fget_pop, fget_fset_ne _ _ (Fin.ne_of_gt i.castSucc_lt_last)]
+
+@[simp]
+theorem pop_fset_castSucc {α : Fin (n+1) → Type u} (a : DArray (n+1) α) (i : Fin n)
+    (v : α i.castSucc) : (a.fset i.castSucc v).pop = a.pop.fset i v := by
+  ext j
+  if h : i = j then
+    cases h; rw [fget_pop, fget_fset, fget_fset]
+  else
+    rw [fget_pop, fget_fset_ne _ _ h, fget_fset_ne _ _ (by simpa [Fin.ext_iff] using h), fget_pop]
+
+/-! ### map and amap -/
+
+@[simp]
+theorem fget_map {α : Fin n → Type u} {β : Fin n → Type v} (f : {i : Fin n} → α i → β i)
+    (a : DArray n α) (i : Fin n) : (a.map f).fget i = f (a.fget i) := by
+  simp [DArray.map]
+
+@[simp]
+theorem size_amap (f : {i : Fin n} → α i → β) (a : DArray n α) :
+    (a.amap f).size = n := by
+  simp [amap]
+
+@[simp]
+theorem getElem_amap (f : {i : Fin n} → α i → β) (a : DArray n α) (i : Nat)
+    (h : i < (a.amap f).size) : (a.amap f)[i] = f (a.fget ⟨i, by simpa using h⟩) := by
+  simp [amap]
+
+section map
+variable {α : Fin n → Type u} {β : Fin n → Type v} {γ : Fin n → Type w}
+
+@[simp]
+theorem map_mk (f : {i : Fin n} → α i → β i) (g : (i : Fin n) → α i) :
+    (mk g).map f = mk fun i => f (g i) := by
+  ext; simp
+
+@[simp]
+theorem map_id (a : DArray n α) : a.map (fun x => x) = a := by
+  ext; simp
+
+@[simp]
+theorem map_map (f : {i : Fin n} → α i → β i) (g : {i : Fin n} → β i → γ i) (a : DArray n α) :
+    (a.map f).map g = a.map fun x => g (f x) := by
+  ext; simp
+
+theorem map_fset (f : {i : Fin n} → α i → β i) (a : DArray n α) (i : Fin n) (v : α i) :
+    (a.fset i v).map f = (a.map f).fset i (f v) := by
+  ext j
+  if h : i = j then
+    cases h; simp
+  else
+    rw [fget_map, fget_fset_ne _ _ h, fget_fset_ne _ _ h, fget_map]
+
+theorem map_pop {α : Fin (n+1) → Type u} {β : Fin (n+1) → Type v}
+    (f : {i : Fin (n+1)} → α i → β i) (a : DArray (n+1) α) :
+    (a.map f).pop = a.pop.map (β := Pop β) f := by
+  ext i
+  rw [fget_pop, fget_map, fget_map, fget_pop]
+
+@[simp]
+theorem amap_map {δ : Type w} (f : {i : Fin n} → α i → β i) (g : {i : Fin n} → β i → δ)
+    (a : DArray n α) : (a.map f).amap g = a.amap fun x => g (f x) := by
+  simp [amap]
+
+theorem map_amap {δ : Type v} {ε : Type w} (f : {i : Fin n} → α i → δ) (g : δ → ε)
+    (a : DArray n α) : (a.amap f).map g = a.amap fun x => g (f x) := by
+  apply Array.ext <;> simp
+
+end map
+
+/-! ### folds -/
+
 theorem foldlM_eq_fin_foldlM [Monad m] (a : DArray n α) (f : β → {i : Fin n} → α i → m β) (init) :
     a.foldlM f init = Fin.foldlM n (f · <| a.fget ·) init := rfl
 
@@ -155,16 +303,179 @@ theorem foldr_eq_fin_foldr (a : DArray n α) (f : {i : Fin n} → α i → β �
   rw [foldr_eq_foldrM, foldrM_eq_fin_foldrM, Fin.foldr_eq_foldrM]; rfl
 
 @[simp]
-theorem fget_map {α : Fin n → Type u} {β : Fin n → Type v} (f : {i : Fin n} → α i → β i)
-    (a : DArray n α) (i : Fin n) : (a.map f).fget i = f (a.fget i) := by
-  simp [DArray.map]
+theorem foldlM_zero [Monad m] (a : DArray 0 α) (f : β → {i : Fin 0} → α i → m β) (init) :
+    a.foldlM f init = pure init := by
+  simp [foldlM_eq_fin_foldlM]
 
 @[simp]
-theorem size_amap (f : {i : Fin n} → α i → β) (a : DArray n α) :
-    (a.amap f).size = n := by
-  simp [amap]
+theorem foldrM_zero [Monad m] (a : DArray 0 α) (f : {i : Fin 0} → α i → β → m β) (init) :
+    a.foldrM f init = pure init := by
+  simp [foldrM_eq_fin_foldrM]
 
 @[simp]
-theorem getElem_amap (f : {i : Fin n} → α i → β) (a : DArray n α) (i : Nat)
-    (h : i < (a.amap f).size) : (a.amap f)[i] = f (a.fget ⟨i, by simpa using h⟩) := by
-  simp [amap]
+theorem foldl_zero (a : DArray 0 α) (f : β → {i : Fin 0} → α i → β) (init) :
+    a.foldl f init = init := by
+  simp [foldl_eq_fin_foldl]
+
+@[simp]
+theorem foldr_zero (a : DArray 0 α) (f : {i : Fin 0} → α i → β → β) (init) :
+    a.foldr f init = init := by
+  simp [foldr_eq_fin_foldr]
+
+theorem foldlM_pure [Monad m] [LawfulMonad m] (a : DArray n α) (f : β → {i : Fin n} → α i → β)
+    (init) : a.foldlM (m := m) (fun x _ y => pure (f x y)) init = pure (a.foldl f init) := by
+  rw [foldlM_eq_fin_foldlM, foldl_eq_fin_foldl, Fin.foldlM_pure]
+
+theorem foldrM_pure [Monad m] [LawfulMonad m] (a : DArray n α) (f : {i : Fin n} → α i → β → β)
+    (init) : a.foldrM (m := m) (fun x y => pure (f x y)) init = pure (a.foldr f init) := by
+  rw [foldrM_eq_fin_foldrM, foldr_eq_fin_foldr, Fin.foldrM_pure]
+
+theorem foldlM_map [Monad m] {α : Fin n → Type u} {β : Fin n → Type v}
+    (g : {i : Fin n} → α i → β i) (a : DArray n α) (f : δ → {i : Fin n} → β i → m δ) (init) :
+    (a.map g).foldlM f init = a.foldlM (fun x _ y => f x (g y)) init := by
+  simp [foldlM_eq_fin_foldlM]
+
+theorem foldrM_map [Monad m] {α : Fin n → Type u} {β : Fin n → Type v}
+    (g : {i : Fin n} → α i → β i) (a : DArray n α) (f : {i : Fin n} → β i → δ → m δ) (init) :
+    (a.map g).foldrM f init = a.foldrM (fun x y => f (g x) y) init := by
+  simp [foldrM_eq_fin_foldrM]
+
+theorem foldl_map {α : Fin n → Type u} {β : Fin n → Type v}
+    (g : {i : Fin n} → α i → β i) (a : DArray n α) (f : δ → {i : Fin n} → β i → δ) (init) :
+    (a.map g).foldl f init = a.foldl (fun x _ y => f x (g y)) init := by
+  simp [foldl_eq_fin_foldl]
+
+theorem foldr_map {α : Fin n → Type u} {β : Fin n → Type v}
+    (g : {i : Fin n} → α i → β i) (a : DArray n α) (f : {i : Fin n} → β i → δ → δ) (init) :
+    (a.map g).foldr f init = a.foldr (fun x y => f (g x) y) init := by
+  simp [foldr_eq_fin_foldr]
+
+theorem foldlM_eq_foldlM_pop [Monad m] [LawfulMonad m] {α : Fin (n+1) → Type u}
+    (a : DArray (n+1) α) (f : β → {i : Fin (n+1)} → α i → m β) (init) :
+    a.foldlM f init = a.pop.foldlM (fun x _ y => f x y) init >>= (f · (a.fget (Fin.last n))) := by
+  simp only [foldlM_eq_fin_foldlM, Fin.foldlM_succ_last, fget_pop]
+
+theorem foldrM_eq_foldrM_pop [Monad m] [LawfulMonad m] {α : Fin (n+1) → Type u}
+    (a : DArray (n+1) α) (f : {i : Fin (n+1)} → α i → β → m β) (init) :
+    a.foldrM f init = f (a.fget (Fin.last n)) init >>= a.pop.foldrM (fun x y => f x y) := by
+  simp only [foldrM_eq_fin_foldrM, Fin.foldrM_succ_last]
+  congr 1; funext x; simp only [foldrM_eq_fin_foldrM, fget_pop]
+
+theorem foldl_eq_foldl_pop {α : Fin (n+1) → Type u}
+    (a : DArray (n+1) α) (f : β → {i : Fin (n+1)} → α i → β) (init) :
+    a.foldl f init = f (a.pop.foldl (fun x _ y => f x y) init) (a.fget (Fin.last n)) := by
+  simp only [foldl_eq_fin_foldl, Fin.foldl_succ_last, fget_pop]
+
+theorem foldr_eq_foldr_pop {α : Fin (n+1) → Type u}
+    (a : DArray (n+1) α) (f : {i : Fin (n+1)} → α i → β → β) (init) :
+    a.foldr f init = a.pop.foldr (fun x y => f x y) (f (a.fget (Fin.last n)) init) := by
+  simp only [foldr_eq_fin_foldr, Fin.foldr_succ_last, fget_pop]
+
+theorem foldlM_push [Monad m] [LawfulMonad m] {α : Fin n → Type u} {γ : Type u} (a : DArray n α)
+    (v : γ) (f : β → {i : Fin (n+1)} → Push α γ i → m β) (init) :
+    (a.push v).foldlM f init =
+      a.foldlM (fun x i y => f x (cast (Push_of_lt (i := i.castSucc) i.isLt).symm y)) init >>=
+        (f (i := Fin.last n) · (cast (Push_of_not_lt (Nat.lt_irrefl n)).symm v)) := by
+  simp [foldlM_eq_fin_foldlM, Fin.foldlM_succ_last, fget_push_castSucc]
+
+theorem foldrM_push [Monad m] [LawfulMonad m] {α : Fin n → Type u} {γ : Type u} (a : DArray n α)
+    (v : γ) (f : {i : Fin (n+1)} → Push α γ i → β → m β) (init) :
+    (a.push v).foldrM f init =
+      f (i := Fin.last n) (cast (Push_of_not_lt (Nat.lt_irrefl n)).symm v) init >>=
+        a.foldrM fun {i} x y => f (cast (Push_of_lt (i := i.castSucc) i.isLt).symm x) y := by
+  simp only [foldrM_eq_fin_foldrM, Fin.foldrM_succ_last, fget_push_castSucc, fget_push_last]
+  congr 1
+
+theorem foldl_push {α : Fin n → Type u} {γ : Type u} (a : DArray n α)
+    (v : γ) (f : β → {i : Fin (n+1)} → Push α γ i → β) (init) :
+    (a.push v).foldl f init = f (i := Fin.last n)
+      (a.foldl (fun x i y => f x (cast (Push_of_lt (i := i.castSucc) i.isLt).symm y)) init)
+      (cast (Push_of_not_lt (Nat.lt_irrefl n)).symm v) := by
+  simp [foldl_eq_fin_foldl, Fin.foldl_succ_last, fget_push_castSucc]
+
+theorem foldr_push {α : Fin n → Type u} {γ : Type u} (a : DArray n α)
+    (v : γ) (f : {i : Fin (n+1)} → Push α γ i → β → β) (init) :
+    (a.push v).foldr f init =
+      a.foldr (fun {i} x y => f (cast (Push_of_lt (i := i.castSucc) i.isLt).symm x) y)
+        (f (i := Fin.last n) (cast (Push_of_not_lt (Nat.lt_irrefl n)).symm v) init) := by
+  simp [foldr_eq_fin_foldr, Fin.foldr_succ_last, fget_push_castSucc]
+
+/-! ### forIn -/
+
+private theorem foldlM_step_done [Monad m] [LawfulMonad m] (f : Fin n → β → m (ForInStep β)) (x) :
+    Fin.foldlM n (fun s i => match s with | .yield x => f i x | .done x => pure (.done x))
+      (ForInStep.done x) = pure (.done x) := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [Fin.foldlM_succ]; simp only [pure_bind]; exact ih ..
+
+private theorem forIn_loop_eq [Monad m] [LawfulMonad m] {α : Fin n → Type u} (a : DArray n α)
+    (f : Sigma α → β → m (ForInStep β)) (i) (h : i ≤ n) (x : β) :
+    forIn.loop a f i h x = ForInStep.value <$> Fin.foldlM i (fun s (j : Fin i) => match s with
+      | .yield x => f ⟨⟨n-i+j, by omega⟩, a.fget ⟨n-i+j, by omega⟩⟩ x
+      | .done x => pure (.done x)) (ForInStep.yield x) := by
+  induction i generalizing x with
+  | zero => simp [forIn.loop, ForInStep.value]
+  | succ i ih =>
+    have key (k : Nat) (hk : k < n) (l : Nat) (hl : l < n) (e : k = l) :
+        f ⟨⟨k, hk⟩, a.fget ⟨k, hk⟩⟩ = f ⟨⟨l, hl⟩, a.fget ⟨l, hl⟩⟩ := by cases e; rfl
+    rw [forIn.loop, Fin.foldlM_succ, map_bind]
+    simp only [Fin.val_zero, Fin.val_succ]
+    rw [key _ _ (n - (i+1) + 0) (by omega) (by omega)]
+    congr 1; funext s
+    cases s with
+    | done x =>
+      rw [foldlM_step_done (fun j : Fin i => f ⟨⟨n-(i+1)+(j+1), by omega⟩, a.fget _⟩)]
+      simp [ForInStep.value]
+    | yield x =>
+      simp only [ih]
+      congr 2; funext s j
+      cases s with
+      | done => rfl
+      | yield => simp only; rw [key (n-i+j) (by omega) (n-(i+1)+(j+1)) (by omega) (by omega)]
+
+theorem forIn_eq_foldlM [Monad m] [LawfulMonad m] {α : Fin n → Type u} (a : DArray n α)
+    (init : β) (f : Sigma α → β → m (ForInStep β)) :
+    ForIn.forIn a init f = ForInStep.value <$> a.foldlM (fun s i x => match s with
+      | .yield y => f ⟨i, x⟩ y
+      | .done y => pure (.done y)) (ForInStep.yield init) := by
+  have key (k : Nat) (hk : k < n) (l : Nat) (hl : l < n) (e : k = l) :
+      f ⟨⟨k, hk⟩, a.fget ⟨k, hk⟩⟩ = f ⟨⟨l, hl⟩, a.fget ⟨l, hl⟩⟩ := by cases e; rfl
+  refine (forIn_loop_eq a f n (Nat.le_refl n) init).trans ?_
+  rw [foldlM_eq_fin_foldlM]
+  congr 2; funext s j
+  cases s with
+  | done => rfl
+  | yield => simp only; rw [key _ _ j.val j.isLt (by omega)]
+
+@[simp]
+theorem forIn_yield_eq_foldlM [Monad m] [LawfulMonad m] {α : Fin n → Type u} (a : DArray n α)
+    (init : β) (f : Sigma α → β → m γ) (g : Sigma α → β → γ → β) :
+    ForIn.forIn a init (fun x y => (fun z => .yield (g x y z)) <$> f x y) =
+      a.foldlM (fun y i x => g ⟨i, x⟩ y <$> f ⟨i, x⟩ y) init := by
+  rw [forIn_eq_foldlM, foldlM_eq_fin_foldlM, foldlM_eq_fin_foldlM]
+  have (k : Nat) (h : Fin k → β → m γ) (g : Fin k → β → γ → β) (x : β) :
+      ForInStep.value <$> Fin.foldlM k (fun s i => match s with
+        | .yield y => (fun z => .yield (g i y z)) <$> h i y
+        | .done y => pure (.done y)) (ForInStep.yield x) =
+      Fin.foldlM k (fun y i => g i y <$> h i y) x := by
+    induction k generalizing x with
+    | zero => simp [ForInStep.value]
+    | succ k ih =>
+      simp only [Fin.foldlM_succ, map_bind, bind_map_left]
+      congr 1; funext z; exact ih ..
+  exact this ..
+
+@[simp]
+theorem forIn_pure_yield_eq_foldl [Monad m] [LawfulMonad m] {α : Fin n → Type u} (a : DArray n α)
+    (init : β) (f : Sigma α → β → β) :
+    ForIn.forIn a init (fun x y => pure (.yield (f x y))) =
+      pure (f := m) (a.foldl (fun y i x => f ⟨i, x⟩ y) init) := by
+  have := forIn_yield_eq_foldlM (m := m) a init (fun _ _ => pure PUnit.unit) (fun x y _ => f x y)
+  simp only [map_pure] at this
+  rw [this, foldlM_pure]
+
+theorem forIn_map [Monad m] [LawfulMonad m] {α : Fin n → Type u} {β : Fin n → Type v}
+    (g : {i : Fin n} → α i → β i) (a : DArray n α) (init : γ) (f : Sigma β → γ → m (ForInStep γ)) :
+    ForIn.forIn (a.map g) init f = ForIn.forIn a init fun x y => f ⟨x.1, g x.2⟩ y := by
+  rw [forIn_eq_foldlM, forIn_eq_foldlM, foldlM_map]
