@@ -49,14 +49,14 @@ namespace DArray
 
 /-- The item types of `DArray.push`: the types `α` followed by the type `β`. -/
 -- A `match` on `Nat.ble`, not `if`, so that instances can be found for `Push α β i` at literal `i`.
-abbrev Push {n : Nat} (α : Fin n → Type u) (β : Type u) : Fin (n+1) → Type u := fun i =>
+abbrev Push {n : Nat} (α : Fin n → Type u) (β : Type u) (i : Fin (n+1)) : Type u :=
   match h : Nat.ble (i.val+1) n with
   | true => α ⟨i.val, Nat.le_of_ble_eq_true h⟩
   | false => β
 
 /-- The item types of `DArray.pop`: all the types `α` except the last. -/
 -- Not `i.castSucc`, so that instances can be found for `Pop α i` at literal `i`.
-abbrev Pop {n : Nat} (α : Fin (n+1) → Type u) : Fin n → Type u := fun i =>
+abbrev Pop {n : Nat} (α : Fin (n+1) → Type u) (i : Fin n) : Type u :=
   α ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
 
 theorem Push_of_lt {α : Fin n → Type u} {β : Type u} {i : Fin (n+1)} (h : i.val < n) :
