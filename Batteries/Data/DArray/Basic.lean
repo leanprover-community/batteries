@@ -117,7 +117,7 @@ private unsafe def copyImpl (a : DArray n α) : DArray n α :=
   unsafeCast <| a.data.extract 0 n
 
 @[specialize]
-private unsafe def foldlMImpl {α : Fin n → Type u} {β : Type v} {m : Type v → Type w} [Monad m]
+private unsafe def foldlMImpl [Monad m]
     (a : DArray n α) (f : β → {i : Fin n} → α i → m β) (init : β) : m β :=
   if n < USize.size then
     loop (USize.ofNat n) 0 init
@@ -131,7 +131,7 @@ where
     if i < stop then f x (a.ugetImpl i lcProof) >>= loop stop (i+1) else pure x
 
 @[specialize]
-private unsafe def foldrMImpl {α : Fin n → Type u} {β : Type v} {m : Type v → Type w} [Monad m]
+private unsafe def foldrMImpl [Monad m]
     (a : DArray n α) (f : {i : Fin n} → α i → β → m β) (init : β) : m β :=
   if n < USize.size then
     loop (USize.ofNat n) init
@@ -145,13 +145,13 @@ where
     if i = 0 then pure x else f (a.ugetImpl (i-1) lcProof) x >>= loop (i-1)
 
 @[specialize]
-private unsafe def mapImpl {α : Fin n → Type u} {β : Fin n → Type v}
+private unsafe def mapImpl {β : Fin n → Type v}
     (f : {i : Fin n} → α i → β i) (a : DArray n α) : DArray n β :=
   unsafeCast <| a.data.mapIdx fun i x =>
     (unsafeCast (f (i := ⟨i, lcProof⟩) (unsafeCast x)) : NonScalar)
 
 @[specialize]
-private unsafe def amapImpl {α : Fin n → Type u} {β : Type v}
+private unsafe def amapImpl {α : Fin n → Type u}
     (f : {i : Fin n} → α i → β) (a : DArray n α) : Array β :=
   unsafeCast <| mapImpl (β := fun _ => β) f a
 
@@ -269,8 +269,7 @@ DArray.foldlM a f x₀ = do
 ```
 -/
 @[implemented_by foldlMImpl, expose]
-def foldlM {α : Fin n → Type u} {β : Type v} {m : Type v → Type w} [Monad m]
-    (a : DArray n α) (f : β → {i : Fin n} → α i → m β) (init : β) : m β :=
+def foldlM [Monad m] (a : DArray n α) (f : β → {i : Fin n} → α i → m β) (init : β) : m β :=
   Fin.foldlM n (f · <| a.fget ·) init
 
 /-- Folds a function over a `DArray` from the left. -/
@@ -290,8 +289,7 @@ DArray.foldrM a f x₀ = do
 ```
 -/
 @[implemented_by foldrMImpl, expose]
-def foldrM {α : Fin n → Type u} {β : Type v} {m : Type v → Type w} [Monad m]
-    (a : DArray n α) (f : {i : Fin n} → α i → β → m β) (init : β) : m β :=
+def foldrM [Monad m] (a : DArray n α) (f : {i : Fin n} → α i → β → m β) (init : β) : m β :=
   Fin.foldrM n (f <| a.fget ·) init
 
 /-- Folds a function over a `DArray` from the right. -/
@@ -301,8 +299,7 @@ def foldr (a : DArray n α) (f : {i : Fin n} → α i → β → β) (init : β)
 
 /-- Implementation of `ForIn` for `DArray`. -/
 @[expose, inline]
-def forIn {α : Fin n → Type u} {β : Type v} {m : Type v → Type w} [Monad m]
-    (a : DArray n α) (init : β) (f : Sigma α → β → m (ForInStep β)) : m β :=
+def forIn [Monad m] (a : DArray n α) (init : β) (f : Sigma α → β → m (ForInStep β)) : m β :=
   loop n (Nat.le_refl n) init
 where
   /-- Inner loop for `DArray.forIn`, visiting the last `i` items. -/
@@ -321,7 +318,7 @@ Applies `f : {i : Fin n} → α i → β i` to each element of a `DArray n α`,
 returns the dependent array of results.
 -/
 @[implemented_by mapImpl, expose]
-protected def map {α : Fin n → Type u} {β : Fin n → Type v} (f : {i : Fin n} → α i → β i)
+protected def map {β : Fin n → Type v} (f : {i : Fin n} → α i → β i)
     (a : DArray n α) : DArray n β :=
   mk fun i => f (a.fget i)
 
@@ -330,6 +327,5 @@ Applies `f : {i : Fin n} → α i → β` to each element of a `DArray n α`,
 returns the (non-dependent) array of results.
 -/
 @[implemented_by amapImpl, expose]
-def amap {α : Fin n → Type u} {β : Type v} (f : {i : Fin n} → α i → β) (a : DArray n α) :
-    Array β :=
+def amap {α : Fin n → Type u} (f : {i : Fin n} → α i → β) (a : DArray n α) : Array β :=
   Array.ofFn fun i => f (a.fget i)
