@@ -49,31 +49,29 @@ namespace DArray
 
 /-- The item types of `DArray.push`: the types `α` followed by the type `β`. -/
 -- A `match` on `Nat.ble`, not `if`, so that instances can be found for `Push α β i` at literal `i`.
-abbrev Push {n : Nat} (α : Fin n → Type u) (β : Type u) (i : Fin (n+1)) : Type u :=
+abbrev Push (α : Fin n → Type u) (β : Type u) (i : Fin (n+1)) : Type u :=
   match h : Nat.ble (i.val+1) n with
   | true => α ⟨i.val, Nat.le_of_ble_eq_true h⟩
   | false => β
 
 /-- The item types of `DArray.pop`: all the types `α` except the last. -/
 -- Not `i.castSucc`, so that instances can be found for `Pop α i` at literal `i`.
-abbrev Pop {n : Nat} (α : Fin (n+1) → Type u) (i : Fin n) : Type u :=
+abbrev Pop (α : Fin (n+1) → Type u) (i : Fin n) : Type u :=
   α ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
 
-theorem Push_of_lt {α : Fin n → Type u} {β : Type u} {i : Fin (n+1)} (h : i.val < n) :
-    Push α β i = α ⟨i.val, h⟩ := by
+theorem Push_of_lt (h : i.val < n) : Push α β i = α ⟨i.val, h⟩ := by
   simp only [Push]
   split
   · rfl
   · next h' => cases h'.symm.trans (Nat.ble_eq_true_of_le h)
 
-theorem Push_of_not_lt {α : Fin n → Type u} {β : Type u} {i : Fin (n+1)} (h : ¬ i.val < n) :
-    Push α β i = β := by
+theorem Push_of_not_lt {i : Fin (n+1)} (h : ¬ i.val < n) : Push α β i = β := by
   simp only [Push]
   split
   · next h' => exact absurd (Nat.le_of_ble_eq_true h') h
   · rfl
 
-theorem Pop_Push {α : Fin n → Type u} {β : Type u} : Pop (Push α β) = α :=
+theorem Pop_Push : Pop (Push α β) = α :=
   funext fun i => Push_of_lt i.isLt
 
 section unsafe_implementation
@@ -109,11 +107,10 @@ private unsafe def umodifyFImpl [Functor f] (a : DArray n α) (i : USize) (h : i
   let a := unsafeCast <| a.data.uset i (unsafeCast ()) lcProof
   usetImpl a i h <$> t v
 
-private unsafe def pushImpl {α : Fin n → Type u} {β : Type u} (a : DArray n α) (v : β) :
-    DArray (n+1) (Push α β) :=
+private unsafe def pushImpl (a : DArray n α) (v : β) : DArray (n+1) (Push α β) :=
   unsafeCast <| a.data.push <| unsafeCast v
 
-private unsafe def popImpl {α : Fin (n+1) → Type u} (a : DArray (n+1) α) : DArray n (Pop α) :=
+private unsafe def popImpl (a : DArray (n+1) α) : DArray n (Pop α) :=
   unsafeCast <| a.data.pop
 
 private unsafe def copyImpl (a : DArray n α) : DArray n α :=
@@ -181,12 +178,12 @@ theorem mk_fget (a : DArray n α) : mk a.fget = a :=
 
 /-- Case analysis on a `DArray` as `mk fget`. It is the default for `cases` and `induction`. -/
 @[elab_as_elim, cases_eliminator, induction_eliminator, inline]
-def casesMk {α : Fin n → Type u} {motive : DArray n α → Sort v}
+def casesMk {motive : DArray n α → Sort v}
     (mk : (fget : (i : Fin n) → α i) → motive (mk fget)) (a : DArray n α) : motive a :=
   mk_fget a ▸ mk a.fget
 
 @[simp]
-theorem casesMk_mk {α : Fin n → Type u} {motive : DArray n α → Sort v}
+theorem casesMk_mk {motive : DArray n α → Sort v}
     (h : (fget : (i : Fin n) → α i) → motive (mk fget)) (fget : (i : Fin n) → α i) :
     casesMk h (mk fget) = h fget := by rfl
 
@@ -250,15 +247,14 @@ protected def copy (a : DArray n α) : DArray n α := mk a.fget
 
 /-- Push an element onto the end of a `DArray`. `O(1)` if exclusive else `O(n)`. -/
 @[implemented_by pushImpl, expose]
-protected def push {α : Fin n → Type u} {β : Type u} (a : DArray n α) (v : β) :
-    DArray (n+1) (Push α β) :=
+protected def push (a : DArray n α) (v : β) : DArray (n+1) (Push α β) :=
   mk fun i =>
     if h : i.val < n then cast (Push_of_lt h).symm (a.fget ⟨i.val, h⟩)
     else cast (Push_of_not_lt h).symm v
 
 /-- Delete the last item of a `DArray`. `O(1)`. -/
 @[implemented_by popImpl, expose]
-protected def pop {α : Fin (n+1) → Type u} (a : DArray (n+1) α) : DArray n (Pop α) :=
+protected def pop (a : DArray (n+1) α) : DArray n (Pop α) :=
   mk fun i => a.fget ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
 
 /--
