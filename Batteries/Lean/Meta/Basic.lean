@@ -3,11 +3,17 @@ Copyright (c) 2022 Mario Carneiro. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro, Jannis Limperg
 -/
-import Lean.Elab.Term
-import Lean.Meta.Tactic.Apply
-import Lean.Meta.Tactic.Replace
+module
+
+public import Batteries.Control.AlternativeMonad
+public import Lean.Meta.Tactic.Intro
+import Lean.Meta.SynthInstance
+
+public section
 
 open Lean Lean.Meta
+
+instance : AlternativeMonad Lean.Meta.MetaM where
 
 namespace Lean
 
@@ -19,7 +25,6 @@ result is unspecified.
 def Meta.sortFVarsByContextOrder [Monad m] [MonadLCtx m]
     (hyps : Array FVarId) : m (Array FVarId) :=
   return (← getLCtx).sortFVarsByContextOrder hyps
-
 
 namespace MetavarContext
 

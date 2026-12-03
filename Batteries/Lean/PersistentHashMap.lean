@@ -3,21 +3,15 @@ Copyright (c) 2022 Jannis Limperg. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Jannis Limperg
 -/
+module
 
-import Lean.Data.PersistentHashMap
+public import Lean.Data.PersistentHashMap
+
+public section
 
 namespace Lean.PersistentHashMap
 
 variable [BEq α] [Hashable α]
-
-/--
-Similar to `insert`, but also returns a Boolean flag indicating whether an
-existing entry has been replaced with `a => b`.
--/
-def insert' (m : PersistentHashMap α β) (a : α) (b : β) : PersistentHashMap α β × Bool :=
-  let oldSize := m.size
-  let m := m.insert a b
-  (m, m.size == oldSize)
 
 /--
 Builds a `PersistentHashMap` from a list of key-value pairs. Values of

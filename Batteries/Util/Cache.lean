@@ -3,7 +3,12 @@ Copyright (c) 2021 Gabriel Ebner. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Gabriel Ebner
 -/
-import Batteries.Lean.Meta.DiscrTree
+module
+
+public import Lean.Meta.DiscrTree.Main
+public import Lean.Meta.DiscrTree.Util
+
+public section
 
 /-!
 # Once-per-file cache for tactics
@@ -36,7 +41,7 @@ open Lean Meta
 namespace Batteries.Tactic
 
 /-- Once-per-file cache. -/
-def Cache (α : Type) := IO.Ref <| MetaM α ⊕ Task (Except Exception α)
+@[expose] def Cache (α : Type) := IO.Ref <| MetaM α ⊕ Task (Except Exception α)
 
 -- This instance is required as we use `Cache` with `initialize`.
 -- One might expect an `Inhabited` instance here,
@@ -46,26 +51,22 @@ instance : Nonempty (Cache α) := inferInstanceAs <| Nonempty (IO.Ref _)
 /-- Creates a cache with an initialization function. -/
 def Cache.mk (init : MetaM α) : IO (Cache α) := IO.mkRef <| Sum.inl init
 
+@[inherit_doc Core.wrapAsync]
+def _root_.Lean.Meta.wrapAsync {α : Type} (act : α → MetaM β)  (cancelTk? : Option IO.CancelToken) :
+    MetaM (α → EIO Exception β) := do
+  let metaCtx ← readThe Meta.Context
+  let metaSt ← getThe Meta.State
+  Core.wrapAsync (fun a => act a |>.run' metaCtx metaSt) cancelTk?
+
 /--
 Access the cache. Calling this function for the first time will initialize the cache
 with the function provided in the constructor.
 -/
-def Cache.get [Monad m] [MonadEnv m] [MonadLog m] [MonadOptions m] [MonadLiftT BaseIO m]
-    [MonadExcept Exception m] (cache : Cache α) : m α := do
+def Cache.get (cache : Cache α) : MetaM α := do
   let t ← match ← ST.Ref.get (m := BaseIO) cache with
     | .inr t => pure t
     | .inl init =>
-      let env ← getEnv
-      let fileName ← getFileName
-      let fileMap ← getFileMap
-      let options ← getOptions -- TODO: sanitize options?
-      -- Default heartbeats to a reasonable value.
-      -- otherwise exact? times out on mathlib
-      -- TODO: add customization option
-      let options := maxHeartbeats.set options <|
-        options.get? maxHeartbeats.name |>.getD 1000000
-      let res ← EIO.asTask <|
-        init {} |>.run' {} { options, fileName, fileMap } |>.run' { env }
+      let res ← EIO.asTask <| (← Meta.wrapAsync (fun _ => init) (cancelTk? := none)) ()
       cache.set (m := BaseIO) (.inr res)
       pure res
   match t.get with
@@ -130,10 +131,7 @@ A type synonym for a `DeclCache` containing a pair of discrimination trees.
 The first will store declarations in the current file,
 the second will store declarations from imports (and will hopefully be "read-only" after creation).
 -/
-@[reducible] def DiscrTreeCache (α : Type) : Type := DeclCache (DiscrTree α × DiscrTree α)
-
-/-- Discrimination tree settings for the `DiscrTreeCache`. -/
-def DiscrTreeCache.config : WhnfCoreConfig := {}
+@[expose, reducible] def DiscrTreeCache (α : Type) : Type := DeclCache (DiscrTree α × DiscrTree α)
 
 /--
 Build a `DiscrTreeCache`,
@@ -146,7 +144,7 @@ def DiscrTreeCache.mk [BEq α] (profilingName : String)
     IO (DiscrTreeCache α) :=
   let updateTree := fun name constInfo tree => do
     return (← processDecl name constInfo).foldl (init := tree) fun t (k, v) =>
-      t.insertCore k v
+      t.insertKeyValue k v
   let addDecl := fun name constInfo (tree₁, tree₂) =>
     return (← updateTree name constInfo tree₁, tree₂)
   let addLibraryDecl := fun name constInfo (tree₁, tree₂) =>
@@ -170,4 +168,4 @@ def DiscrTreeCache.getMatch (c : DiscrTreeCache α) (e : Expr) : MetaM (Array α
   let (locals, imports) ← c.get
   -- `DiscrTree.getMatch` returns results in batches, with more specific lemmas coming later.
   -- Hence we reverse this list, so we try out more specific lemmas earlier.
-  return (← locals.getMatch e config).reverse ++ (← imports.getMatch e config).reverse
+  return (← locals.getMatch e).reverse ++ (← imports.getMatch e).reverse

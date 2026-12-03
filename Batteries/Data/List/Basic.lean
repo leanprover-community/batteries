@@ -3,73 +3,50 @@ Copyright (c) 2016 Microsoft Corporation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leonardo de Moura
 -/
-import Batteries.Data.List.Init.Lemmas
-import Batteries.Tactic.Alias
+
+module
+
+public section
 
 namespace List
 
 /-! ## New definitions -/
 
-/--
-`l₁ ⊆ l₂` means that every element of `l₁` is also an element of `l₂`, ignoring multiplicity.
--/
-protected def Subset (l₁ l₂ : List α) := ∀ ⦃a : α⦄, a ∈ l₁ → a ∈ l₂
+/-- Get the maximum element of a list.
+If the given list is empty, returns `(default : α)` and produces a panic error message. -/
+@[expose] def max! {α} [Inhabited α] [Max α] (xs : List α) : α :=
+  match xs.max? with
+  | none => panic! "List.max! called on empty list"
+  | some x => x
 
-instance : HasSubset (List α) := ⟨List.Subset⟩
-
-instance [DecidableEq α] : DecidableRel (Subset : List α → List α → Prop) :=
-  fun _ _ => decidableBAll _ _
+/-- Get the minimum element of a list.
+If the given list is empty, returns `(default : α)` and produces a panic error message. -/
+@[expose] def min! {α} [Inhabited α] [Min α] (xs : List α) : α :=
+  match xs.min? with
+  | none => panic! "List.min! called on empty list"
+  | some x => x
 
 /--
 Computes the "bag intersection" of `l₁` and `l₂`, that is,
 the collection of elements of `l₁` which are also in `l₂`. As each element
 is identified, it is removed from `l₂`, so elements are counted with multiplicity.
 -/
-protected def bagInter {α} [BEq α] : List α → List α → List α
+@[expose] protected def bagInter {α} [BEq α] : List α → List α → List α
   | [], _ => []
   | _, [] => []
   | a :: l₁, l₂ => if l₂.elem a then a :: List.bagInter l₁ (l₂.erase a) else List.bagInter l₁ l₂
 
 /-- Computes the difference of `l₁` and `l₂`, by removing each element in `l₂` from `l₁`. -/
-protected def diff {α} [BEq α] : List α → List α → List α
+@[expose] protected def diff {α} [BEq α] : List α → List α → List α
   | l, [] => l
   | l₁, a :: l₂ => if l₁.elem a then List.diff (l₁.erase a) l₂ else List.diff l₁ l₂
 
 open Option Nat
 
-/-- Get the tail of a nonempty list, or return `[]` for `[]`. -/
-def tail : List α → List α
-  | []    => []
-  | _::as => as
-
--- FIXME: `@[simp]` on the definition simplifies even `tail l`
-@[simp] theorem tail_nil : @tail α [] = [] := rfl
-@[simp] theorem tail_cons : @tail α (a::as) = as := rfl
-
 /-- Get the head and tail of a list, if it is nonempty. -/
-@[inline] def next? : List α → Option (α × List α)
+@[expose, inline] def next? : List α → Option (α × List α)
   | [] => none
   | a :: l => some (a, l)
-
-/--
-Given a function `f : Nat → α → β` and `as : list α`, `as = [a₀, a₁, ...]`, returns the list
-`[f 0 a₀, f 1 a₁, ...]`.
--/
-@[inline] def mapIdx (f : Nat → α → β) (as : List α) : List β := go as #[] where
-  /-- Auxiliary for `mapIdx`:
-  `mapIdx.go [a₀, a₁, ...] acc = acc.toList ++ [f acc.size a₀, f (acc.size + 1) a₁, ...]` -/
-  @[specialize] go : List α → Array β → List β
-  | [], acc => acc.toList
-  | a :: as, acc => go as (acc.push (f acc.size a))
-
-/-- Monadic variant of `mapIdx`. -/
-@[inline] def mapIdxM {m : Type v → Type w} [Monad m]
-    (as : List α) (f : Nat → α → m β) : m (List β) := go as #[] where
-  /-- Auxiliary for `mapIdxM`:
-  `mapIdxM.go as f acc = acc.toList ++ [← f acc.size a₀, ← f (acc.size + 1) a₁, ...]` -/
-  @[specialize] go : List α → Array β → m (List β)
-  | [], acc => pure acc.toList
-  | a :: as, acc => do go as (acc.push (← f acc.size a))
 
 /--
 `after p xs` is the suffix of `xs` after the first element that satisfies
@@ -83,22 +60,8 @@ drop_while (· != 1) [0, 1, 2, 3] = [1, 2, 3]
   | [] => []
   | x :: xs => bif p x then xs else after p xs
 
-/-- Returns the index of the first element satisfying `p`, or the length of the list otherwise. -/
-@[inline] def findIdx (p : α → Bool) (l : List α) : Nat := go l 0 where
-  /-- Auxiliary for `findIdx`: `findIdx.go p l n = findIdx p l + n` -/
-  @[specialize] go : List α → Nat → Nat
-  | [], n => n
-  | a :: l, n => bif p a then n else go l (n + 1)
-
-/-- Returns the index of the first element equal to `a`, or the length of the list otherwise. -/
-def indexOf [BEq α] (a : α) : List α → Nat := findIdx (· == a)
-
-@[deprecated] alias removeNth := eraseIdx
-@[deprecated] alias removeNthTR := eraseIdxTR
-@[deprecated] alias removeNth_eq_removeNthTR := eraseIdx_eq_eraseIdxTR
-
 /-- Replaces the first element of the list for which `f` returns `some` with the returned value. -/
-@[simp] def replaceF (f : α → Option α) : List α → List α
+@[expose, simp] def replaceF (f : α → Option α) : List α → List α
   | [] => []
   | x :: xs => match f x with
     | none => x :: replaceF f xs
@@ -115,7 +78,7 @@ def indexOf [BEq α] (a : α) : List α → Nat := findIdx (· == a)
 
 @[csimp] theorem replaceF_eq_replaceFTR : @replaceF = @replaceFTR := by
   funext α p l; simp [replaceFTR]
-  let rec go (acc) : ∀ xs, replaceFTR.go p xs acc = acc.data ++ xs.replaceF p
+  let rec go (acc) : ∀ xs, replaceFTR.go p xs acc = acc.toList ++ xs.replaceF p
   | [] => by simp [replaceFTR.go, replaceF]
   | x::xs => by
     simp [replaceFTR.go, replaceF]; cases p x <;> simp
@@ -127,7 +90,7 @@ Constructs the union of two lists, by inserting the elements of `l₁` in revers
 As a result, `l₂` will always be a suffix, but only the last occurrence of each element in `l₁`
 will be retained (but order will otherwise be preserved).
 -/
-@[inline] protected def union [BEq α] (l₁ l₂ : List α) : List α := foldr .insert l₂ l₁
+@[expose, inline] protected def union [BEq α] (l₁ l₂ : List α) : List α := foldr .insert l₂ l₁
 
 instance [BEq α] : Union (List α) := ⟨List.union⟩
 
@@ -135,43 +98,9 @@ instance [BEq α] : Union (List α) := ⟨List.union⟩
 Constructs the intersection of two lists, by filtering the elements of `l₁` that are in `l₂`.
 Unlike `bagInter` this does not preserve multiplicity: `[1, 1].inter [1]` is `[1, 1]`.
 -/
-@[inline] protected def inter [BEq α] (l₁ l₂ : List α) : List α := filter (elem · l₂) l₁
+@[expose, inline] protected def inter [BEq α] (l₁ l₂ : List α) : List α := filter (elem · l₂) l₁
 
 instance [BEq α] : Inter (List α) := ⟨List.inter⟩
-
-/-- `l₁ <+ l₂`, or `Sublist l₁ l₂`, says that `l₁` is a (non-contiguous) subsequence of `l₂`. -/
-inductive Sublist {α} : List α → List α → Prop
-  /-- the base case: `[]` is a sublist of `[]` -/
-  | slnil : Sublist [] []
-  /-- If `l₁` is a subsequence of `l₂`, then it is also a subsequence of `a :: l₂`. -/
-  | cons a : Sublist l₁ l₂ → Sublist l₁ (a :: l₂)
-  /-- If `l₁` is a subsequence of `l₂`, then `a :: l₁` is a subsequence of `a :: l₂`. -/
-  | cons₂ a : Sublist l₁ l₂ → Sublist (a :: l₁) (a :: l₂)
-
-@[inherit_doc] scoped infixl:50 " <+ " => Sublist
-
-/-- True if the first list is a potentially non-contiguous sub-sequence of the second list. -/
-def isSublist [BEq α] : List α → List α → Bool
-  | [], _ => true
-  | _, [] => false
-  | l₁@(hd₁::tl₁), hd₂::tl₂ =>
-    if hd₁ == hd₂
-    then tl₁.isSublist tl₂
-    else l₁.isSublist tl₂
-
-/--
-Split a list at an index.
-```
-splitAt 2 [a, b, c] = ([a, b], [c])
-```
--/
-def splitAt (n : Nat) (l : List α) : List α × List α := go l n #[] where
-  /-- Auxiliary for `splitAt`: `splitAt.go l n xs acc = (acc.toList ++ take n xs, drop n xs)`
-  if `n < length xs`, else `(l, [])`. -/
-  go : List α → Nat → Array α → List α × List α
-  | [], _, _ => (l, [])
-  | x :: xs, n+1, acc => go xs n (acc.push x)
-  | xs, _, acc => (acc.toList, xs)
 
 /--
 Split a list at an index. Ensures the left list always has the specified length
@@ -181,131 +110,29 @@ splitAtD 2 [a, b, c] x = ([a, b], [c])
 splitAtD 4 [a, b, c] x = ([a, b, c, x], [])
 ```
 -/
-def splitAtD (n : Nat) (l : List α) (dflt : α) : List α × List α := go n l #[] where
-  /-- Auxiliary for `splitAtD`: `splitAtD.go dflt n l acc = (acc.toList ++ left, right)`
+def splitAtD (n : Nat) (l : List α) (dflt : α) : List α × List α := go n l [] where
+  /-- Auxiliary for `splitAtD`: `splitAtD.go dflt n l acc = (acc.reverse ++ left, right)`
   if `splitAtD n l dflt = (left, right)`. -/
-  go : Nat → List α → Array α → List α × List α
-  | n+1, x :: xs, acc => go n xs (acc.push x)
-  | 0, xs, acc => (acc.toList, xs)
-  | n, [], acc => (acc.toListAppend (replicate n dflt), [])
-
-/--
-Split a list at every element satisfying a predicate. The separators are not in the result.
-```
-[1, 1, 2, 3, 2, 4, 4].splitOnP (· == 2) = [[1, 1], [3], [4, 4]]
-```
--/
-def splitOnP (P : α → Bool) (l : List α) : List (List α) := go l [] where
-  /-- Auxiliary for `splitOnP`: `splitOnP.go xs acc = res'`
-  where `res'` is obtained from `splitOnP P xs` by prepending `acc.reverse` to the first element. -/
-  go : List α → List α → List (List α)
-  | [], acc => [acc.reverse]
-  | a :: t, acc => if P a then acc.reverse :: go t [] else go t (a::acc)
-
-/-- Tail recursive version of `splitOnP`. -/
-@[inline] def splitOnPTR (P : α → Bool) (l : List α) : List (List α) := go l #[] #[] where
-  /-- Auxiliary for `splitOnP`: `splitOnP.go xs acc r = r.toList ++ res'`
-  where `res'` is obtained from `splitOnP P xs` by prepending `acc.toList` to the first element. -/
-  @[specialize] go : List α → Array α → Array (List α) → List (List α)
-  | [], acc, r => r.toListAppend [acc.toList]
-  | a :: t, acc, r => bif P a then go t #[] (r.push acc.toList) else go t (acc.push a) r
-
-@[csimp] theorem splitOnP_eq_splitOnPTR : @splitOnP = @splitOnPTR := by
-  funext α P l; simp [splitOnPTR]
-  suffices ∀ xs acc r, splitOnPTR.go P xs acc r = r.data ++ splitOnP.go P xs acc.data.reverse from
-    (this l #[] #[]).symm
-  intro xs acc r; induction xs generalizing acc r with simp [splitOnP.go, splitOnPTR.go]
-  | cons x xs IH => cases P x <;> simp [*]
-
-/--
-Split a list at every occurrence of a separator element. The separators are not in the result.
-```
-[1, 1, 2, 3, 2, 4, 4].splitOn 2 = [[1, 1], [3], [4, 4]]
-```
--/
-@[inline] def splitOn [BEq α] (a : α) (as : List α) : List (List α) := as.splitOnP (· == a)
-
-/--
-Apply a function to the nth tail of `l`. Returns the input without
-using `f` if the index is larger than the length of the List.
-```
-modifyNthTail f 2 [a, b, c] = [a, b] ++ f [c]
-```
--/
-@[simp] def modifyNthTail (f : List α → List α) : Nat → List α → List α
-  | 0, l => f l
-  | _+1, [] => []
-  | n+1, a :: l => a :: modifyNthTail f n l
-
-/-- Apply `f` to the head of the list, if it exists. -/
-@[inline] def modifyHead (f : α → α) : List α → List α
-  | [] => []
-  | a :: l => f a :: l
-
-@[simp] theorem modifyHead_nil (f : α → α) : [].modifyHead f = [] := by rw [modifyHead]
-
-@[simp] theorem modifyHead_cons (a : α) (l : List α) (f : α → α) :
-    (a :: l).modifyHead f = f a :: l := by rw [modifyHead]
-
-/-- Apply `f` to the nth element of the list, if it exists. -/
-def modifyNth (f : α → α) : Nat → List α → List α :=
-  modifyNthTail (modifyHead f)
-
-/-- Tail-recursive version of `modifyNth`. -/
-def modifyNthTR (f : α → α) (n : Nat) (l : List α) : List α := go l n #[] where
-  /-- Auxiliary for `modifyNthTR`: `modifyNthTR.go f l n acc = acc.toList ++ modifyNth f n l`. -/
-  go : List α → Nat → Array α → List α
-  | [], _, acc => acc.toList
-  | a :: l, 0, acc => acc.toListAppend (f a :: l)
-  | a :: l, n+1, acc => go l n (acc.push a)
-
-theorem modifyNthTR_go_eq : ∀ l n, modifyNthTR.go f l n acc = acc.data ++ modifyNth f n l
-  | [], n => by cases n <;> simp [modifyNthTR.go, modifyNth]
-  | a :: l, 0 => by simp [modifyNthTR.go, modifyNth]
-  | a :: l, n+1 => by simp [modifyNthTR.go, modifyNth, modifyNthTR_go_eq l]
-
-@[csimp] theorem modifyNth_eq_modifyNthTR : @modifyNth = @modifyNthTR := by
-  funext α f n l; simp [modifyNthTR, modifyNthTR_go_eq]
+  go : Nat → List α → List α → List α × List α
+  | n+1, x :: xs, acc => go n xs (x :: acc)
+  | 0, xs, acc => (acc.reverse, xs)
+  | n, [], acc => (acc.reverseAux (replicate n dflt), [])
 
 /-- Apply `f` to the last element of `l`, if it exists. -/
-@[inline] def modifyLast (f : α → α) (l : List α) : List α := go l #[] where
+@[expose, inline] def modifyLast (f : α → α) (l : List α) : List α := go l #[] where
   /-- Auxiliary for `modifyLast`: `modifyLast.go f l acc = acc.toList ++ modifyLast f l`. -/
   @[specialize] go : List α → Array α → List α
   | [], _ => []
   | [x], acc => acc.toListAppend [f x]
   | x :: xs, acc => go xs (acc.push x)
 
-/--
-`insertNth n a l` inserts `a` into the list `l` after the first `n` elements of `l`
-```
-insertNth 2 1 [1, 2, 3, 4] = [1, 2, 1, 3, 4]
-```
--/
-def insertNth (n : Nat) (a : α) : List α → List α :=
-  modifyNthTail (cons a) n
-
-/-- Tail-recursive version of `insertNth`. -/
-@[inline] def insertNthTR (n : Nat) (a : α) (l : List α) : List α := go n l #[] where
-  /-- Auxiliary for `insertNthTR`: `insertNthTR.go a n l acc = acc.toList ++ insertNth n a l`. -/
-  go : Nat → List α → Array α → List α
-  | 0, l, acc => acc.toListAppend (a :: l)
-  | _, [], acc => acc.toList
-  | n+1, a :: l, acc => go n l (acc.push a)
-
-theorem insertNthTR_go_eq : ∀ n l, insertNthTR.go a n l acc = acc.data ++ insertNth n a l
-  | 0, l | _+1, [] => by simp [insertNthTR.go, insertNth]
-  | n+1, a :: l => by simp [insertNthTR.go, insertNth, insertNthTR_go_eq n l]
-
-@[csimp] theorem insertNth_eq_insertNthTR : @insertNth = @insertNthTR := by
-  funext α f n l; simp [insertNthTR, insertNthTR_go_eq]
-
-@[simp] theorem headD_eq_head? (l) (a : α) : headD l a = (head? l).getD a := by cases l <;> rfl
+theorem headD_eq_head? (l) (a : α) : headD l a = (head? l).getD a := by cases l <;> rfl
 
 /--
 Take `n` elements from a list `l`. If `l` has less than `n` elements, append `n - length l`
 elements `x`.
 -/
-def takeD : Nat → List α → α → List α
+@[expose] def takeD : Nat → List α → α → List α
   | 0, _, _ => []
   | n+1, l, x => l.headD x :: takeD n l.tail x
 
@@ -313,122 +140,149 @@ def takeD : Nat → List α → α → List α
 @[simp] theorem takeD_succ (l) (a : α) :
     takeD (n+1) l a = l.head?.getD a :: takeD n l.tail a := by simp [takeD]
 
-@[simp] theorem takeD_nil (n) (a : α) : takeD n [] a = replicate n a := by induction n <;> simp [*]
+@[simp] theorem takeD_nil (n) (a : α) : takeD n [] a = replicate n a := by
+  induction n <;> simp [*, replicate_succ]
 
 /-- Tail-recursive version of `takeD`. -/
-def takeDTR (n : Nat) (l : List α) (dflt : α) : List α := go n l #[] where
+@[expose] def takeDTR (n : Nat) (l : List α) (dflt : α) : List α := go n l #[] where
   /-- Auxiliary for `takeDTR`: `takeDTR.go dflt n l acc = acc.toList ++ takeD n l dflt`. -/
   go : Nat → List α → Array α → List α
   | n+1, x :: xs, acc => go n xs (acc.push x)
   | 0, _, acc => acc.toList
   | n, [], acc => acc.toListAppend (replicate n dflt)
 
-theorem takeDTR_go_eq : ∀ n l, takeDTR.go dflt n l acc = acc.data ++ takeD n l dflt
+theorem takeDTR_go_eq : ∀ n l, takeDTR.go dflt n l acc = acc.toList ++ takeD n l dflt
   | 0, _ => by simp [takeDTR.go]
-  | _+1, [] => by simp [takeDTR.go]
+  | _+1, [] => by simp [takeDTR.go, replicate_succ]
   | _+1, _::l => by simp [takeDTR.go, takeDTR_go_eq _ l]
 
 @[csimp] theorem takeD_eq_takeDTR : @takeD = @takeDTR := by
   funext α f n l; simp [takeDTR, takeDTR_go_eq]
 
-/--
-Pads `l : List α` with repeated occurrences of `a : α` until it is of length `n`.
-If `l` is initially larger than `n`, just return `l`.
--/
-def leftpad (n : Nat) (a : α) (l : List α) : List α := replicate (n - length l) a ++ l
 
-/-- Optimized version of `leftpad`. -/
-@[inline] def leftpadTR (n : Nat) (a : α) (l : List α) : List α :=
-  replicateTR.loop a (n - length l) l
-
-@[csimp] theorem leftpad_eq_leftpadTR : @leftpad = @leftpadTR := by
-  funext α n a l; simp [leftpad, leftpadTR, replicateTR_loop_eq]
-
-/--
-Fold a function `f` over the list from the left, returning the list of partial results.
-```
-scanl (+) 0 [1, 2, 3] = [0, 1, 3, 6]
-```
--/
-@[simp] def scanl (f : α → β → α) (a : α) : List β → List α
-  | [] => [a]
-  | b :: l => a :: scanl f (f a b) l
-
-/-- Tail-recursive version of `scanl`. -/
-@[inline] def scanlTR (f : α → β → α) (a : α) (l : List β) : List α := go l a #[] where
-  /-- Auxiliary for `scanlTR`: `scanlTR.go f l a acc = acc.toList ++ scanl f a l`. -/
-  @[specialize] go : List β → α → Array α → List α
-  | [], a, acc => acc.toListAppend [a]
-  | b :: l, a, acc => go l (f a b) (acc.push a)
-
-theorem scanlTR_go_eq : ∀ l, scanlTR.go f l a acc = acc.data ++ scanl f a l
-  | [] => by simp [scanlTR.go, scanl]
-  | a :: l => by simp [scanlTR.go, scanl, scanlTR_go_eq l]
-
-@[csimp] theorem scanl_eq_scanlTR : @scanl = @scanlTR := by
-  funext α f n l; simp (config := { unfoldPartialApp := true }) [scanlTR, scanlTR_go_eq]
-
-/--
-Fold a function `f` over the list from the right, returning the list of partial results.
-```
-scanr (+) 0 [1, 2, 3] = [6, 5, 3, 0]
-```
--/
-def scanr (f : α → β → β) (b : β) (l : List α) : List β :=
-  let (b', l') := l.foldr (fun a (b', l') => (f a b', b' :: l')) (b, [])
-  b' :: l'
+/-- Tail-recursive helper function for `scanlM` and `scanrM` -/
+@[inline]
+def scanAuxM [Monad m] (f : β → α → m β) (init : β) (l : List α) : m (List β) :=
+  go l init []
+where
+  /-- Auxiliary for `scanAuxM` -/
+  @[specialize] go : List α → β → List β → m (List β)
+    | [], last, acc => pure <| last :: acc
+    | x :: xs, last, acc => do go xs (← f last x) (last :: acc)
 
 /--
 Fold a list from left to right as with `foldl`, but the combining function
-also receives each element's index.
+also receives each element's index added to an optional parameter `start`
+(i.e. the numbers that `f` takes as its first argument will be greater than or equal to `start` and
+less than `start + l.length`).
 -/
-@[simp, specialize] def foldlIdx (f : Nat → α → β → α) (init : α) : List β → (start : _ := 0) → α
+@[expose, specialize] def foldlIdx (f : Nat → α → β → α) (init : α) :
+    List β → (start : Nat := 0) → α
   | [], _ => init
-  | b :: l, i => foldlIdx f (f i init b) l (i+1)
+  | b :: l, s => foldlIdx f (f s init b) l (s + 1)
 
 /--
 Fold a list from right to left as with `foldr`, but the combining function
-also receives each element's index.
+also receives each element's index added to an optional parameter `start`
+(i.e. the numbers that `f` takes as its first argument will be greater than or equal to `start` and
+less than `start + l.length`).
 -/
--- TODO(Mario): tail recursive / array-based implementation
-@[simp, specialize] def foldrIdx (f : Nat → α → β → β) (init : β) :
-    (l : List α) → (start : _ := 0) → β
+@[expose] def foldrIdx {α : Type u} {β : Type v} (f : Nat → α → β → β) (init : β) :
+    (l : List α) → (start : Nat := 0) → β
   | [], _ => init
-  | a :: l, i => f i a (foldrIdx f init l (i+1))
+  | a :: l, s => f s a (foldrIdx f init l (s + 1))
 
-/-- `findIdxs p l` is the list of indexes of elements of `l` that satisfy `p`. -/
-@[inline] def findIdxs (p : α → Bool) (l : List α) : List Nat :=
-  foldrIdx (fun i a is => if p a then i :: is else is) [] l
+/-- A tail-recursive version of `foldrIdx`. -/
+@[inline] def foldrIdxTR (f : Nat → α → β → β) (init : β) (l : List α) (start : Nat := 0) : β :=
+  l.foldr (fun a (acc, n) => (f (n - 1) a acc, n - 1)) (init, start + l.length) |>.1
+
+@[csimp] theorem foldrIdx_eq_foldrIdxTR : @foldrIdx = @foldrIdxTR := by
+  funext _ _ f
+  have go i xs s : xs.foldr (fun a xa => (f (xa.2 - 1) a xa.1, xa.2 - 1)) (i, s + xs.length) =
+    (foldrIdx f i xs s, s) := by induction xs generalizing s <;> grind [foldrIdx]
+  grind [foldrIdxTR]
+
+/-- `findIdxs p l s` is the list of indexes of elements of `l` that satisfy `p`, added to an
+optional parameter `s` (so that the members of `findIdxs p l s` will be greater than or
+equal to `s` and less than `l.length + s`).  -/
+@[expose, inline] def findIdxs (p : α → Bool) (l : List α) (start : Nat := 0) : List Nat :=
+  foldrIdx (fun i a is => bif p a then i :: is else is) [] l start
 
 /--
 Returns the elements of `l` that satisfy `p` together with their indexes in
-`l`. The returned list is ordered by index.
+`l` added to an optional parameter `start`. The returned list is ordered by index.
+We have `l.findIdxsValues p s = (l.findIdxs p s).zip (l.filter p)`.
 -/
-@[inline] def indexesValues (p : α → Bool) (l : List α) : List (Nat × α) :=
-  foldrIdx (fun i a l => if p a then (i, a) :: l else l) [] l
+@[expose, inline]
+def findIdxsValues (p : α → Bool) (l : List α) (start : Nat := 0) : List (Nat × α) :=
+  foldrIdx (fun i a l => if p a then (i, a) :: l else l) [] l start
+
+/-- `findIdxNth p xs n` returns the index of the `n`th element for which `p` returns `true`.
+For example:
+```
+findIdxNth (· < 3) [5, 1, 3, 2, 4, 0, 1, 4] 2 = 5
+```
+-/
+@[expose, inline] def findIdxNth (p : α → Bool) (xs : List α) (n : Nat) : Nat := go xs n 0 where
+  /-- Auxiliary for `findIdxNth`: `findIdxNth.go p l n acc = findIdxNth p l n + acc`. -/
+  @[specialize] go : (xs : List α) → (n : Nat) → (s : Nat) → Nat
+  | [], _, s => s
+  | a :: xs, 0, s => bif p a then s else go xs 0 (s + 1)
+  | a :: xs, n + 1, s => bif !(p a) then go xs (n + 1) (s + 1) else go xs n (s + 1)
 
 /--
-`indexesOf a l` is the list of all indexes of `a` in `l`. For example:
+`idxsOf a l s` is the list of all indexes of `a` in `l`,  added to an
+optional parameter `s`. For example:
 ```
-indexesOf a [a, b, a, a] = [0, 2, 3]
+idxsOf b [a, b, a, a] = [1]
+idxsOf a [a, b, a, a] 5 = [5, 7, 8]
 ```
 -/
-@[inline] def indexesOf [BEq α] (a : α) : List α → List Nat := findIdxs (· == a)
+@[expose, inline] def idxsOf [BEq α] (a : α) (xs : List α) (start : Nat := 0) : List Nat :=
+  xs.findIdxs (· == a) start
 
-/-- Return the index of the first occurrence of an element satisfying `p`. -/
-def findIdx? (p : α → Bool) : List α → (start : Nat := 0) → Option Nat
-| [], _ => none
-| a :: l, i => if p a then some i else findIdx? p l (i + 1)
+/-- `idxOfNth a xs n` returns the index of the `n`th instance of `a` in `xs`, counting from `0`.
 
-/-- Return the index of the first occurrence of `a` in the list. -/
-@[inline] def indexOf? [BEq α] (a : α) : List α → Option Nat := findIdx? (· == a)
+For example:
+```
+idxOfNth 1 [5, 1, 3, 2, 4, 0, 1, 4] 1 = 6
+```
+-/
+@[expose] def idxOfNth [BEq α] (a : α) (xs : List α) (n : Nat) : Nat :=
+  xs.findIdxNth (· == a) n
+
+/-- `countPBefore p xs i hip` counts the number of `x` in `xs` before the `i`th index for
+which `p x = true`.
+
+For example:
+```
+countPBefore (· < 3) [5, 1, 3, 2, 4, 0, 1, 4] 5 = 2
+```
+-/
+@[expose] def countPBefore (p : α → Bool) (xs : List α) (i : Nat) : Nat := go xs i 0 where
+  /-- Auxiliary for `countPBefore`: `countPBefore.go p l i acc = countPBefore p l i + acc`. -/
+  @[specialize] go : (xs : List α) → (i : Nat) → (s : Nat) → Nat
+  | _ :: _, 0, s => s
+  | a :: xs, i + 1, s => bif p a then go xs i (s + 1) else go xs i s
+  | [], _, s => s
+
+/-- `countBefore a xs n` counts the number of `x` in `xs` before the
+`i`th index for which `x == a` is true.
+
+For example:
+```
+countBefore 1 [5, 1, 3, 2, 4, 0, 1, 4] 6 = 1
+```
+-/
+@[expose] def countBefore [BEq α] (a : α) : List α → Nat → Nat :=
+  countPBefore (· == a)
 
 /--
 `lookmap` is a combination of `lookup` and `filterMap`.
 `lookmap f l` will apply `f : α → Option α` to each element of the list,
 replacing `a → b` at the first value `a` in the list such that `f a = some b`.
 -/
-@[inline] def lookmap (f : α → Option α) (l : List α) : List α := go l #[] where
+@[expose, inline] def lookmap (f : α → Option α) (l : List α) : List α := go l #[] where
   /-- Auxiliary for `lookmap`: `lookmap.go f l acc = acc.toList ++ lookmap f l`. -/
   @[specialize] go : List α → Array α → List α
   | [], acc => acc.toList
@@ -436,47 +290,13 @@ replacing `a → b` at the first value `a` in the list such that `f a = some b`.
     | some b => acc.toListAppend (b :: l)
     | none => go l (acc.push a)
 
-/-- `countP p l` is the number of elements of `l` that satisfy `p`. -/
-@[inline] def countP (p : α → Bool) (l : List α) : Nat := go l 0 where
-  /-- Auxiliary for `countP`: `countP.go p l acc = countP p l + acc`. -/
-  @[specialize] go : List α → Nat → Nat
-  | [], acc => acc
-  | x :: xs, acc => bif p x then go xs (acc + 1) else go xs acc
-
-/-- `count a l` is the number of occurrences of `a` in `l`. -/
-@[inline] def count [BEq α] (a : α) : List α → Nat := countP (· == a)
-
-/--
-`IsPrefix l₁ l₂`, or `l₁ <+: l₂`, means that `l₁` is a prefix of `l₂`,
-that is, `l₂` has the form `l₁ ++ t` for some `t`.
--/
-def IsPrefix (l₁ : List α) (l₂ : List α) : Prop := ∃ t, l₁ ++ t = l₂
-
-/--
-`IsSuffix l₁ l₂`, or `l₁ <:+ l₂`, means that `l₁` is a suffix of `l₂`,
-that is, `l₂` has the form `t ++ l₁` for some `t`.
--/
-def IsSuffix (l₁ : List α) (l₂ : List α) : Prop := ∃ t, t ++ l₁ = l₂
-
-/--
-`IsInfix l₁ l₂`, or `l₁ <:+: l₂`, means that `l₁` is a contiguous
-substring of `l₂`, that is, `l₂` has the form `s ++ l₁ ++ t` for some `s, t`.
--/
-def IsInfix (l₁ : List α) (l₂ : List α) : Prop := ∃ s t, s ++ l₁ ++ t = l₂
-
-@[inherit_doc] infixl:50 " <+: " => IsPrefix
-
-@[inherit_doc] infixl:50 " <:+ " => IsSuffix
-
-@[inherit_doc] infixl:50 " <:+: " => IsInfix
-
 /--
 `inits l` is the list of initial segments of `l`.
 ```
 inits [1, 2, 3] = [[], [1], [1, 2], [1, 2, 3]]
 ```
 -/
-@[simp] def inits : List α → List (List α)
+@[expose, simp] def inits : List α → List (List α)
   | [] => [[]]
   | a :: l => [] :: map (fun t => a :: t) (inits l)
 
@@ -485,7 +305,7 @@ def initsTR (l : List α) : List (List α) :=
   l.foldr (fun a arrs => (arrs.map fun t => a :: t).push []) #[[]] |>.toListRev
 
 @[csimp] theorem inits_eq_initsTR : @inits = @initsTR := by
-  funext α l; simp [initsTR]; induction l <;> simp [*, reverse_map]
+  funext α l; simp [initsTR]; induction l <;> simp [*, map_reverse]
 
 /--
 `tails l` is the list of terminal segments of `l`.
@@ -493,7 +313,7 @@ def initsTR (l : List α) : List (List α) :=
 tails [1, 2, 3] = [[1, 2, 3], [2, 3], [3], []]
 ```
 -/
-@[simp] def tails : List α → List (List α)
+@[expose, simp] def tails : List α → List (List α)
   | [] => [[]]
   | a :: l => (a :: l) :: tails l
 
@@ -520,7 +340,7 @@ It differs from `sublists` only in the order of appearance of the sublists;
 sublists' [1, 2, 3] = [[], [3], [2], [2, 3], [1], [1, 3], [1, 2], [1, 2, 3]]
 ```
 -/
-def sublists' (l : List α) : List (List α) :=
+@[expose] def sublists' (l : List α) : List (List α) :=
   let f a arr := arr.foldl (init := arr) fun r l => r.push (a :: l)
   (l.foldr f #[[]]).toList
 
@@ -531,8 +351,8 @@ for a different ordering.
 sublists [1, 2, 3] = [[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]]
 ```
 -/
-def sublists (l : List α) : List (List α) :=
-  l.foldr (fun a acc => acc.bind fun x => [x, a :: x]) [[]]
+@[expose] def sublists (l : List α) : List (List α) :=
+  l.foldr (fun a acc => acc.flatMap fun x => [x, a :: x]) [[]]
 
 /-- A version of `List.sublists` that has faster runtime performance but worse kernel performance -/
 def sublistsFast (l : List α) : List (List α) :=
@@ -540,11 +360,10 @@ def sublistsFast (l : List α) : List (List α) :=
     fun r l => (r.push l).push (a :: l)
   (l.foldr f #[[]]).toList
 
--- The fact that this transformation is safe is proved in mathlib4 as `sublists_eq_sublistsFast`.
--- Using a `csimp` lemma here is impractical as we are missing a lot of lemmas about lists.
--- TODO(batteries#307): upstream the necessary results about `sublists` and put the `csimp` lemma in
--- `Batteries/Data/List/Lemmas.lean`.
-attribute [implemented_by sublistsFast] sublists
+@[csimp] theorem sublists_eq_sublistsFast : @sublists = @sublistsFast :=
+    funext <| fun _ => funext fun _ => foldr_hom Array.toList fun _ r =>
+  flatMap_eq_foldl.trans <| (foldl_toArray _ _ _).symm.trans <|
+  r.foldl_hom Array.toList <| fun r _ => r.toList_append.symm
 
 section Forall₂
 
@@ -628,9 +447,9 @@ List of all sections through a list of lists. A section
 of `[L₁, L₂, ..., Lₙ]` is a list whose first element comes from
 `L₁`, whose second element comes from `L₂`, and so on.
 -/
-@[simp] def sections : List (List α) → List (List α)
+@[expose, simp] def sections : List (List α) → List (List α)
   | [] => [[]]
-  | l :: L => (sections L).bind fun s => l.map fun a => a :: s
+  | l :: L => (sections L).flatMap fun s => l.map fun a => a :: s
 
 /-- Optimized version of `sections`. -/
 def sectionsTR (L : List (List α)) : List (List α) :=
@@ -645,9 +464,9 @@ where
 
 theorem sections_eq_nil_of_isEmpty : ∀ {L}, L.any isEmpty → @sections α L = []
   | l :: L, h => by
-    simp only [any, foldr, Bool.or_eq_true] at h
+    simp only [any, Bool.or_eq_true] at h
     match l, h with
-    | [], .inl rfl => simp; induction sections L <;> simp [*]
+    | [], .inl rfl => simp
     | l, .inr h => simp [sections, sections_eq_nil_of_isEmpty h]
 
 @[csimp] theorem sections_eq_sectionsTR : @sections = @sectionsTR := by
@@ -655,37 +474,13 @@ theorem sections_eq_nil_of_isEmpty : ∀ {L}, L.any isEmpty → @sections α L =
   cases e : L.any isEmpty <;> simp [sections_eq_nil_of_isEmpty, *]
   clear e; induction L with | nil => rfl | cons l L IH => ?_
   simp [IH, sectionsTR.go]
-  rw [Array.foldl_eq_foldl_data, Array.foldl_data_eq_bind]; rfl
-  intros; apply Array.foldl_data_eq_map
-
-/-- `eraseP p l` removes the first element of `l` satisfying the predicate `p`. -/
-def eraseP (p : α → Bool) : List α → List α
-  | [] => []
-  | a :: l => bif p a then l else a :: eraseP p l
-
-/-- Tail-recursive version of `eraseP`. -/
-@[inline] def erasePTR (p : α → Bool) (l : List α) : List α := go l #[] where
-  /-- Auxiliary for `erasePTR`: `erasePTR.go p l xs acc = acc.toList ++ eraseP p xs`,
-  unless `xs` does not contain any elements satisfying `p`, where it returns `l`. -/
-  @[specialize] go : List α → Array α → List α
-  | [], _ => l
-  | a :: l, acc => bif p a then acc.toListAppend l else go l (acc.push a)
-
-@[csimp] theorem eraseP_eq_erasePTR : @eraseP = @erasePTR := by
-  funext α p l; simp [erasePTR]
-  let rec go (acc) : ∀ xs, l = acc.data ++ xs →
-    erasePTR.go p l xs acc = acc.data ++ xs.eraseP p
-  | [] => fun h => by simp [erasePTR.go, eraseP, h]
-  | x::xs => by
-    simp [erasePTR.go, eraseP]; cases p x <;> simp
-    · intro h; rw [go _ xs]; {simp}; simp [h]
-  exact (go #[] _ rfl).symm
+  rfl
 
 /--
 `extractP p l` returns a pair of an element `a` of `l` satisfying the predicate
 `p`, and `l`, with `a` removed. If there is no such element `a` it returns `(none, l)`.
 -/
-def extractP (p : α → Bool) (l : List α) : Option α × List α := go l #[] where
+@[expose] def extractP (p : α → Bool) (l : List α) : Option α × List α := go l #[] where
   /-- Auxiliary for `extractP`:
   `extractP.go p l xs acc = (some a, acc.toList ++ out)` if `extractP p xs = (some a, out)`,
   and `extractP.go p l xs acc = (none, l)` if `extractP p xs = (none, _)`. -/
@@ -700,7 +495,7 @@ with the elements of `l` in reverse order.
 revzip [1, 2, 3, 4, 5] = [(1, 5), (2, 4), (3, 3), (4, 2), (5, 1)]
 ```
 -/
-def revzip (l : List α) : List (α × α) := zip l l.reverse
+@[expose] def revzip (l : List α) : List (α × α) := zip l l.reverse
 
 /--
 `product l₁ l₂` is the list of pairs `(a, b)` where `a ∈ l₁` and `b ∈ l₂`.
@@ -708,68 +503,41 @@ def revzip (l : List α) : List (α × α) := zip l l.reverse
 product [1, 2] [5, 6] = [(1, 5), (1, 6), (2, 5), (2, 6)]
 ```
 -/
-def product (l₁ : List α) (l₂ : List β) : List (α × β) := l₁.bind fun a => l₂.map (Prod.mk a)
+@[expose]
+def product (l₁ : List α) (l₂ : List β) : List (α × β) := l₁.flatMap fun a => l₂.map (Prod.mk a)
 
 /-- Optimized version of `product`. -/
 def productTR (l₁ : List α) (l₂ : List β) : List (α × β) :=
   l₁.foldl (fun acc a => l₂.foldl (fun acc b => acc.push (a, b)) acc) #[] |>.toList
 
 @[csimp] theorem product_eq_productTR : @product = @productTR := by
-  funext α β l₁ l₂; simp [product, productTR]
-  rw [Array.foldl_data_eq_bind]; rfl
-  intros; apply Array.foldl_data_eq_map
+  funext α β l₁ l₂; simp only [product, productTR]
+  rw [Array.foldl_toList_eq_flatMap]; rfl
+  simp
 
 /-- `sigma l₁ l₂` is the list of dependent pairs `(a, b)` where `a ∈ l₁` and `b ∈ l₂ a`.
 ```
 sigma [1, 2] (λ_, [(5 : Nat), 6]) = [(1, 5), (1, 6), (2, 5), (2, 6)]
 ``` -/
+@[expose]
 protected def sigma {σ : α → Type _} (l₁ : List α) (l₂ : ∀ a, List (σ a)) : List (Σ a, σ a) :=
-  l₁.bind fun a => (l₂ a).map (Sigma.mk a)
+  l₁.flatMap fun a => (l₂ a).map (Sigma.mk a)
 
 /-- Optimized version of `sigma`. -/
 def sigmaTR {σ : α → Type _} (l₁ : List α) (l₂ : ∀ a, List (σ a)) : List (Σ a, σ a) :=
   l₁.foldl (fun acc a => (l₂ a).foldl (fun acc b => acc.push ⟨a, b⟩) acc) #[] |>.toList
 
 @[csimp] theorem sigma_eq_sigmaTR : @List.sigma = @sigmaTR := by
-  funext α β l₁ l₂; simp [List.sigma, sigmaTR]
-  rw [Array.foldl_data_eq_bind]; rfl
-  intros; apply Array.foldl_data_eq_map
-
-/--
-`ofFn f` with `f : fin n → α` returns the list whose ith element is `f i`
-```
-ofFn f = [f 0, f 1, ... , f (n - 1)]
-```
--/
-def ofFn {n} (f : Fin n → α) : List α := go n 0 rfl where
-  /-- Auxiliary for `List.ofFn`. `ofFn.go f i j _ = [f j, ..., f (n - 1)]`. -/
-  -- This used to be defined via `Array.ofFn` but mathlib relies on reducing it,
-  -- so we use a structurally recursive definition here.
-  go : (i j : Nat) → (h : i + j = n) → List α
-  | 0, _, _ => []
-  | i+1, j, h => f ⟨j, by omega⟩ :: go i (j+1) (Nat.add_right_comm .. ▸ h :)
-
-/-- Tail-recursive version of `ofFn`. -/
-@[inline] def ofFnTR {n} (f : Fin n → α) : List α := go n (Nat.le_refl _) [] where
-  /-- Auxiliary for `List.ofFnTR`. `ofFnTR.go f i _ acc = f 0 :: ... :: f (i - 1) :: acc`. -/
-  go : (i : Nat) → (h : i ≤ n) → List α → List α
-  | 0, _, acc => acc
-  | i+1, h, acc => go i (Nat.le_of_lt h) (f ⟨i, h⟩ :: acc)
-
-@[csimp] theorem ofFn_eq_ofFnTR : @ofFn = @ofFnTR := by
-  funext α n f; simp [ofFnTR]
-  let rec go (i j h h') : ofFnTR.go f j h' (ofFn.go f i j h) = ofFn f := by
-    unfold ofFnTR.go; split
-    · subst h; rfl
-    · next l j h' => exact go (i+1) j ((Nat.succ_add ..).trans h) (Nat.le_of_lt h')
-  exact (go 0 n (Nat.zero_add _) (Nat.le_refl _)).symm
+  funext α β l₁ l₂; simp only [List.sigma, sigmaTR]
+  rw [Array.foldl_toList_eq_flatMap]; rfl
+  simp
 
 /-- `ofFnNthVal f i` returns `some (f i)` if `i < n` and `none` otherwise. -/
 def ofFnNthVal {n} (f : Fin n → α) (i : Nat) : Option α :=
   if h : i < n then some (f ⟨i, h⟩) else none
 
-/-- `disjoint l₁ l₂` means that `l₁` and `l₂` have no elements in common. -/
-def Disjoint (l₁ l₂ : List α) : Prop :=
+/-- `Disjoint l₁ l₂` means that `l₁` and `l₂` have no elements in common. -/
+@[expose] def Disjoint (l₁ l₂ : List α) : Prop :=
   ∀ ⦃a⦄, a ∈ l₁ → a ∈ l₂ → False
 
 /--
@@ -778,7 +546,7 @@ Returns the longest initial prefix of two lists such that they are pairwise rela
 takeWhile₂ (· < ·) [1, 2, 4, 5] [5, 4, 3, 6] = ([1, 2], [5, 4])
 ```
 -/
-def takeWhile₂ (R : α → β → Bool) : List α → List β → List α × List β
+@[expose] def takeWhile₂ (R : α → β → Bool) : List α → List β → List α × List β
   | a::as, b::bs => if R a b then
       let (as', bs') := takeWhile₂ R as bs
       (a::as', b::bs')
@@ -802,141 +570,51 @@ where
   let rec go (as bs acca accb) : takeWhile₂TR.go R as bs acca accb =
       (acca.reverse ++ (as.takeWhile₂ R bs).1, accb.reverse ++ (as.takeWhile₂ R bs).2) := by
     unfold takeWhile₂TR.go takeWhile₂; split <;> simp
-    rename_i a as b bs; unfold cond; cases R a b <;> simp [go as bs]
+    rename_i a as b bs; cases R a b <;> simp [go as bs]
   exact (go as bs [] []).symm
-
-section Pairwise
-
-variable (R : α → α → Prop)
-
-/--
-`Pairwise R l` means that all the elements with earlier indexes are
-`R`-related to all the elements with later indexes.
-```
-Pairwise R [1, 2, 3] ↔ R 1 2 ∧ R 1 3 ∧ R 2 3
-```
-For example if `R = (·≠·)` then it asserts `l` has no duplicates,
-and if `R = (·<·)` then it asserts that `l` is (strictly) sorted.
--/
-inductive Pairwise : List α → Prop
-  /-- All elements of the empty list are vacuously pairwise related. -/
-  | nil : Pairwise []
-  /-- `a :: l` is `Pairwise R` if `a` `R`-relates to every element of `l`,
-  and `l` is `Pairwise R`. -/
-  | cons : ∀ {a : α} {l : List α}, (∀ a' ∈ l, R a a') → Pairwise l → Pairwise (a :: l)
-
-attribute [simp] Pairwise.nil
-
-variable {R}
-
-@[simp] theorem pairwise_cons : Pairwise R (a::l) ↔ (∀ a' ∈ l, R a a') ∧ Pairwise R l :=
-  ⟨fun | .cons h₁ h₂ => ⟨h₁, h₂⟩, fun ⟨h₁, h₂⟩ => h₂.cons h₁⟩
-
-instance instDecidablePairwise [DecidableRel R] :
-    (l : List α) → Decidable (Pairwise R l)
-  | [] => isTrue .nil
-  | hd :: tl =>
-    match instDecidablePairwise tl with
-    | isTrue ht =>
-      match decidableBAll (R hd) tl with
-      | isFalse hf => isFalse fun hf' => hf (pairwise_cons.1 hf').1
-      | isTrue ht' => isTrue <| pairwise_cons.mpr (And.intro ht' ht)
-    | isFalse hf => isFalse fun | .cons _ ih => hf ih
-
-end Pairwise
 
 /--
 `pwFilter R l` is a maximal sublist of `l` which is `Pairwise R`.
-`pwFilter (·≠·)` is the erase duplicates function (cf. `eraseDup`), and `pwFilter (·<·)` finds
+`pwFilter (·≠·)` is the erase duplicates function (cf. `eraseDups`), and `pwFilter (·<·)` finds
 a maximal increasing subsequence in `l`. For example,
 ```
 pwFilter (·<·) [0, 1, 5, 2, 6, 3, 4] = [0, 1, 2, 3, 4]
 ```
 -/
-def pwFilter (R : α → α → Prop) [DecidableRel R] (l : List α) : List α :=
+@[expose] def pwFilter (R : α → α → Prop) [DecidableRel R] (l : List α) : List α :=
   l.foldr (fun x IH => if ∀ y ∈ IH, R x y then x :: IH else IH) []
 
-section Chain
-
-variable (R : α → α → Prop)
-
-/-- `Chain R a l` means that `R` holds between adjacent elements of `a::l`.
+/--
+`IsChain R l` means that `R` holds between adjacent elements of `l`. Example:
 ```
-Chain R a [b, c, d] ↔ R a b ∧ R b c ∧ R c d
-``` -/
-inductive Chain : α → List α → Prop
-  /-- A chain of length 1 is trivially a chain. -/
-  | nil {a : α} : Chain a []
+IsChain R [a, b, c, d] ↔ R a b ∧ R b c ∧ R c d
+```
+-/
+inductive IsChain (R : α → α → Prop) : List α → Prop where
+  /-- A list of length 0 is a chain. -/
+  | nil : IsChain R []
+  /-- A list of length 1 is a chain. -/
+  | singleton (a : α) : IsChain R [a]
   /-- If `a` relates to `b` and `b::l` is a chain, then `a :: b :: l` is also a chain. -/
-  | cons : ∀ {a b : α} {l : List α}, R a b → Chain b l → Chain a (b :: l)
+  | cons_cons (hr : R a b) (h : IsChain R (b :: l)) : IsChain R (a :: b :: l)
 
-/-- `Chain' R l` means that `R` holds between adjacent elements of `l`.
-```
-Chain' R [a, b, c, d] ↔ R a b ∧ R b c ∧ R c d
-``` -/
-def Chain' : List α → Prop
-  | [] => True
-  | a :: l => Chain R a l
+attribute [simp, grind ←] IsChain.nil
+attribute [simp, grind ←] IsChain.singleton
 
-end Chain
+@[simp, grind =] theorem isChain_cons_cons : IsChain R (a :: b :: l) ↔ R a b ∧ IsChain R (b :: l) :=
+  ⟨fun | .cons_cons hr h => ⟨hr, h⟩, fun ⟨hr, h⟩ => .cons_cons hr h⟩
 
-/-- `Nodup l` means that `l` has no duplicates, that is, any element appears at most
-  once in the List. It is defined as `Pairwise (≠)`. -/
-def Nodup : List α → Prop := Pairwise (· ≠ ·)
+instance {R : α → α → Prop} [h : DecidableRel R] : (l : List α) → Decidable (l.IsChain R)
+  | [] => isTrue .nil | a :: l => go a l
+where
+  go (a : α) (l : List α) : Decidable ((a :: l).IsChain R) :=
+    match l with
+    | [] => isTrue <| .singleton a
+    | b :: l => haveI := (go b l); decidable_of_iff' _ isChain_cons_cons
 
-instance nodupDecidable [DecidableEq α] : ∀ l : List α, Decidable (Nodup l) :=
-  instDecidablePairwise
-
-/-- `eraseDup l` removes duplicates from `l` (taking only the first occurrence).
-Defined as `pwFilter (≠)`.
-
-    eraseDup [1, 0, 2, 2, 1] = [0, 2, 1] -/
-@[inline] def eraseDup [BEq α] : List α → List α := pwFilter (· != ·)
-
-/-- `range' start len step` is the list of numbers `[start, start+step, ..., start+(len-1)*step]`.
-  It is intended mainly for proving properties of `range` and `iota`. -/
-def range' : (start len : Nat) → (step : Nat := 1) → List Nat
-  | _, 0, _ => []
-  | s, n+1, step => s :: range' (s+step) n step
-
-/-- Optimized version of `range'`. -/
-@[inline] def range'TR (s n : Nat) (step : Nat := 1) : List Nat := go n (s + step * n) [] where
-  /-- Auxiliary for `range'TR`: `range'TR.go n e = [e-n, ..., e-1] ++ acc`. -/
-  go : Nat → Nat → List Nat → List Nat
-  | 0, _, acc => acc
-  | n+1, e, acc => go n (e-step) ((e-step) :: acc)
-
-@[csimp] theorem range'_eq_range'TR : @range' = @range'TR := by
-  funext s n step
-  let rec go (s) : ∀ n m,
-    range'TR.go step n (s + step * n) (range' (s + step * n) m step) = range' s (n + m) step
-  | 0, m => by simp [range'TR.go]
-  | n+1, m => by
-    simp [range'TR.go]
-    rw [Nat.mul_succ, ← Nat.add_assoc, Nat.add_sub_cancel, Nat.add_right_comm n]
-    exact go s n (m + 1)
-  exact (go s n 0).symm
-
-/-- Drop `none`s from a list, and replace each remaining `some a` with `a`. -/
-@[inline] def reduceOption {α} : List (Option α) → List α :=
-  List.filterMap id
-
-/--
-`ilast' x xs` returns the last element of `xs` if `xs` is non-empty; it returns `x` otherwise.
-Use `List.getLastD` instead.
--/
-@[simp, deprecated getLastD] def ilast' {α} : α → List α → α
-  | a, [] => a
-  | _, b :: l => ilast' b l
-
-/--
-`last' xs` returns the last element of `xs` if `xs` is non-empty; it returns `none` otherwise.
-Use `List.getLast?` instead
--/
-@[simp, deprecated getLast?] def last' {α} : List α → Option α
-  | [] => none
-  | [a] => some a
-  | _ :: l => last' l
+/-- **Deprecated:** Use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups` instead. -/
+@[deprecated "use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups`" (since := "2026-01-03")]
+abbrev eraseDup [BEq α] : List α → List α := pwFilter (· != ·)
 
 /--
 `rotate l n` rotates the elements of `l` to the left by `n`
@@ -944,12 +622,12 @@ Use `List.getLast?` instead
 rotate [0, 1, 2, 3, 4, 5] 2 = [2, 3, 4, 5, 0, 1]
 ```
 -/
-@[inline] def rotate (l : List α) (n : Nat) : List α :=
+@[expose, inline] def rotate (l : List α) (n : Nat) : List α :=
   let (l₁, l₂) := List.splitAt (n % l.length) l
   l₂ ++ l₁
 
 /-- `rotate'` is the same as `rotate`, but slower. Used for proofs about `rotate` -/
-@[simp] def rotate' : List α → Nat → List α
+@[expose, simp] def rotate' : List α → Nat → List α
   | [], _ => []
   | l, 0 => l
   | a :: l, n+1 => rotate' (l ++ [a]) n
@@ -980,7 +658,7 @@ for each `e'` that appears after `e` in `l`.
 forDiagM f [1, 2, 3] = do f 1 1; f 1 2; f 1 3; f 2 2; f 2 3; f 3 3
 ```
 -/
-@[simp] def forDiagM [Monad m] (f : α → α → m PUnit) : List α → m PUnit
+@[expose, simp] def forDiagM [Monad m] (f : α → α → m PUnit) : List α → m PUnit
   | [] => pure ⟨⟩
   | x :: xs => do f x x; xs.forM (f x); xs.forDiagM f
 
@@ -992,7 +670,7 @@ def getRest [DecidableEq α] : List α → List α → Option (List α)
   | x :: l, y :: l₁ => if x = y then getRest l l₁ else none
 
 /-- `List.dropSlice n m xs` removes a slice of length `m` at index `n` in list `xs`. -/
-@[simp] def dropSlice : Nat → Nat → List α → List α
+@[expose, simp] def dropSlice : Nat → Nat → List α → List α
   | _, _, [] => []
   | 0, m, xs => xs.drop m
   | n+1, m, x :: xs => x :: dropSlice n m xs
@@ -1011,15 +689,15 @@ where
   | x::xs, n+1, acc => go m xs n (acc.push x)
 
 theorem dropSlice_zero₂ : ∀ n l, @dropSlice α n 0 l = l
-  | 0, [] | 0, _::_ | n+1, [] => rfl
+  | 0, [] | 0, _::_ | _+1, [] => rfl
   | n+1, x::xs => by simp [dropSlice, dropSlice_zero₂]
 
 @[csimp] theorem dropSlice_eq_dropSliceTR : @dropSlice = @dropSliceTR := by
   funext α n m l; simp [dropSliceTR]
   split; { rw [dropSlice_zero₂] }
   rename_i m
-  let rec go (acc) : ∀ xs n, l = acc.data ++ xs →
-    dropSliceTR.go l m xs n acc = acc.data ++ xs.dropSlice n (m+1)
+  let rec go (acc) : ∀ xs n, l = acc.toList ++ xs →
+    dropSliceTR.go l m xs n acc = acc.toList ++ xs.dropSlice n (m+1)
   | [],    n
   | _::xs, 0 => fun h => by simp [dropSliceTR.go, dropSlice, h]
   | x::xs, n+1 => by simp [dropSliceTR.go, dropSlice]; intro h; rw [go _ xs]; {simp}; simp [h]
@@ -1035,7 +713,7 @@ zipWithLeft' prod.mk [1, 2] ['a'] = ([(1, some 'a'), (2, none)], [])
 zipWithLeft' prod.mk [1] ['a', 'b'] = ([(1, some 'a')], ['b'])
 ```
 -/
-@[simp] def zipWithLeft' (f : α → Option β → γ) : List α → List β → List γ × List β
+@[expose, simp] def zipWithLeft' (f : α → Option β → γ) : List α → List β → List γ × List β
   | [], bs => ([], bs)
   | a :: as, [] => ((a :: as).map fun a => f a none, [])
   | a :: as, b :: bs => let r := zipWithLeft' f as bs; (f a (some b) :: r.1, r.2)
@@ -1054,9 +732,9 @@ zipWithLeft' prod.mk [1] ['a', 'b'] = ([(1, some 'a')], ['b'])
   let rec go (acc) : ∀ as bs, zipWithLeft'TR.go f as bs acc =
       let (l, r) := as.zipWithLeft' f bs; (acc.toList ++ l, r)
   | [], bs => by simp [zipWithLeft'TR.go]
-  | _::_, [] => by simp [zipWithLeft'TR.go, Array.foldl_data_eq_map]
+  | _::_, [] => by simp [zipWithLeft'TR.go]
   | a::as, b::bs => by simp [zipWithLeft'TR.go, go _ as bs]
-  simp [zipWithLeft'TR, go]
+  simp [go]
 
 /--
 Right-biased version of `List.zipWith`. `zipWithRight' f as bs` applies `f` to each
@@ -1068,7 +746,8 @@ zipWithRight' prod.mk [1] ['a', 'b'] = ([(some 1, 'a'), (none, 'b')], [])
 zipWithRight' prod.mk [1, 2] ['a'] = ([(some 1, 'a')], [2])
 ```
 -/
-@[inline] def zipWithRight' (f : Option α → β → γ) (as : List α) (bs : List β) : List γ × List α :=
+@[expose, inline]
+def zipWithRight' (f : Option α → β → γ) (as : List α) (bs : List β) : List γ × List α :=
   zipWithLeft' (flip f) bs as
 
 /--
@@ -1081,7 +760,8 @@ zipLeft' [1] ['a', 'b'] = ([(1, some 'a')], ['b'])
 zipLeft' = zipWithLeft' prod.mk
 ```
 -/
-@[inline] def zipLeft' : List α → List β → List (α × Option β) × List β := zipWithLeft' Prod.mk
+@[expose, inline]
+def zipLeft' : List α → List β → List (α × Option β) × List β := zipWithLeft' Prod.mk
 
 /--
 Right-biased version of `List.zip`. `zipRight' as bs` returns the list of
@@ -1093,7 +773,8 @@ zipRight' [1, 2] ['a'] = ([(some 1, 'a')], [2])
 zipRight' = zipWithRight' prod.mk
 ```
 -/
-@[inline] def zipRight' : List α → List β → List (Option α × β) × List α := zipWithRight' Prod.mk
+@[expose, inline]
+def zipRight' : List α → List β → List (Option α × β) × List α := zipWithRight' Prod.mk
 
 /--
 Left-biased version of `List.zipWith`. `zipWithLeft f as bs` applies `f` to each pair
@@ -1105,7 +786,7 @@ zipWithLeft prod.mk [1] ['a', 'b'] = [(1, some 'a')]
 zipWithLeft f as bs = (zipWithLeft' f as bs).fst
 ```
 -/
-@[simp] def zipWithLeft (f : α → Option β → γ) : List α → List β → List γ
+@[expose, simp] def zipWithLeft (f : α → Option β → γ) : List α → List β → List γ
   | [], _ => []
   | a :: as, [] => (a :: as).map fun a => f a none
   | a :: as, b :: bs => f a (some b) :: zipWithLeft f as bs
@@ -1123,9 +804,9 @@ zipWithLeft f as bs = (zipWithLeft' f as bs).fst
   funext α β γ f as bs; simp [zipWithLeftTR]
   let rec go (acc) : ∀ as bs, zipWithLeftTR.go f as bs acc = acc.toList ++ as.zipWithLeft f bs
   | [], bs => by simp [zipWithLeftTR.go]
-  | _::_, [] => by simp [zipWithLeftTR.go, Array.foldl_data_eq_map]
+  | _::_, [] => by simp [zipWithLeftTR.go]
   | a::as, b::bs => by simp [zipWithLeftTR.go, go _ as bs]
-  simp [zipWithLeftTR, go]
+  simp [go]
 
 /--
 Right-biased version of `List.zipWith`. `zipWithRight f as bs` applies `f` to each
@@ -1137,7 +818,7 @@ zipWithRight prod.mk [1] ['a', 'b'] = [(some 1, 'a'), (none, 'b')]
 zipWithRight f as bs = (zipWithRight' f as bs).fst
 ```
 -/
-@[inline] def zipWithRight (f : Option α → β → γ) (as : List α) (bs : List β) : List γ :=
+@[expose, inline] def zipWithRight (f : Option α → β → γ) (as : List α) (bs : List β) : List γ :=
   zipWithLeft (flip f) bs as
 
 /--
@@ -1150,7 +831,7 @@ zipLeft [1] ['a', 'b'] = [(1, some 'a')]
 zipLeft = zipWithLeft prod.mk
 ```
 -/
-@[inline] def zipLeft : List α → List β → List (α × Option β) := zipWithLeft Prod.mk
+@[expose, inline] def zipLeft : List α → List β → List (α × Option β) := zipWithLeft Prod.mk
 
 /--
 Right-biased version of `List.zip`. `zipRight as bs` returns the list of pairs
@@ -1162,7 +843,7 @@ zipRight [1] ['a', 'b'] = [(some 1, 'a'), (none, 'b')]
 zipRight = zipWithRight prod.mk
 ```
 -/
-@[inline] def zipRight : List α → List β → List (Option α × β) := zipWithRight Prod.mk
+@[expose, inline] def zipRight : List α → List β → List (Option α × β) := zipWithRight Prod.mk
 
 /--
 If all elements of `xs` are `some xᵢ`, `allSome xs` returns the `xᵢ`. Otherwise
@@ -1172,39 +853,7 @@ allSome [some 1, some 2] = some [1, 2]
 allSome [some 1, none  ] = none
 ```
 -/
-@[inline] def allSome (l : List (Option α)) : Option (List α) := l.mapM id
-
-/--
-`fillNones xs ys` replaces the `none`s in `xs` with elements of `ys`. If there
-are not enough `ys` to replace all the `none`s, the remaining `none`s are
-dropped from `xs`.
-```
-fillNones [none, some 1, none, none] [2, 3] = [2, 1, 3]
-```
--/
-@[simp] def fillNones {α} : List (Option α) → List α → List α
-  | [], _ => []
-  | some a :: as, as' => a :: fillNones as as'
-  | none :: as, [] => as.reduceOption
-  | none :: as, a :: as' => a :: fillNones as as'
-
-/-- Tail-recursive version of `fillNones`. -/
-@[inline] def fillNonesTR (as : List (Option α)) (as' : List α) : List α := go as as' #[] where
-  /-- Auxiliary for `fillNonesTR`: `fillNonesTR.go as as' acc = acc.toList ++ fillNones as as'`. -/
-  go : List (Option α) → List α → Array α → List α
-  | [], _, acc => acc.toList
-  | some a :: as, as', acc => go as as' (acc.push a)
-  | none :: as, [], acc => filterMapTR.go id as acc
-  | none :: as, a :: as', acc => go as as' (acc.push a)
-
-@[csimp] theorem fillNones_eq_fillNonesTR : @fillNones = @fillNonesTR := by
-  funext α as as'; simp [fillNonesTR]
-  let rec go (acc) : ∀ as as', @fillNonesTR.go α as as' acc = acc.data ++ as.fillNones as'
-  | [], _ => by simp [fillNonesTR.go]
-  | some a :: as, as' => by simp [fillNonesTR.go, go _ as as']
-  | none :: as, [] => by simp [fillNonesTR.go, reduceOption, filterMap_eq_filterMapTR.go]
-  | none :: as, a :: as' => by simp [fillNonesTR.go, go _ as as']
-  simp [fillNonesTR, go]
+@[expose, inline] def allSome (l : List (Option α)) : Option (List α) := l.mapM id
 
 /--
 `takeList as ns` extracts successive sublists from `as`. For `ns = n₁ ... nₘ`,
@@ -1240,7 +889,7 @@ def takeList {α} : List α → List Nat → List (List α) × List α
       let (l, r) := xs.takeList ns; (acc.toList ++ l, r)
   | [], xs => by simp [takeListTR.go, takeList]
   | n::ns, xs => by simp [takeListTR.go, takeList, go _ ns]
-  simp [takeListTR, go]
+  simp [go]
 
 /-- Auxliary definition used to define `toChunks`.
   `toChunksAux n xs i` returns `(xs.take i, (xs.drop i).toChunks (n+1))`,
@@ -1338,40 +987,16 @@ def mapWithComplement {α β} (f : α → List α → β) : List α → List β 
 Map each element of a `List` to an action, evaluate these actions in order,
 and collect the results.
 -/
-protected def traverse [Applicative F] (f : α → F β) : List α → F (List β)
+@[expose] protected def traverse [Applicative F] (f : α → F β) : List α → F (List β)
   | [] => pure []
   | x :: xs => List.cons <$> f x <*> List.traverse f xs
-
-/--
-`Perm l₁ l₂` or `l₁ ~ l₂` asserts that `l₁` and `l₂` are permutations
-of each other. This is defined by induction using pairwise swaps.
--/
-inductive Perm : List α → List α → Prop
-  /-- `[] ~ []` -/
-  | nil : Perm [] []
-  /-- `l₁ ~ l₂ → x::l₁ ~ x::l₂` -/
-  | cons (x : α) {l₁ l₂ : List α} : Perm l₁ l₂ → Perm (x :: l₁) (x :: l₂)
-  /-- `x::y::l ~ y::x::l` -/
-  | swap (x y : α) (l : List α) : Perm (y :: x :: l) (x :: y :: l)
-  /-- `Perm` is transitive. -/
-  | trans {l₁ l₂ l₃ : List α} : Perm l₁ l₂ → Perm l₂ l₃ → Perm l₁ l₃
-
-@[inherit_doc] scoped infixl:50 " ~ " => Perm
-
-/--
-`O(|l₁| * |l₂|)`. Computes whether `l₁` is a permutation of `l₂`. See `isPerm_iff` for a
-characterization in terms of `List.Perm`.
--/
-def isPerm [BEq α] : List α → List α → Bool
-  | [], l₂ => l₂.isEmpty
-  | a :: l₁, l₂ => l₂.contains a && l₁.isPerm (l₂.erase a)
 
 /--
 `Subperm l₁ l₂`, denoted `l₁ <+~ l₂`, means that `l₁` is a sublist of
 a permutation of `l₂`. This is an analogue of `l₁ ⊆ l₂` which respects
 multiplicities of elements, and is used for the `≤` relation on multisets.
 -/
-def Subperm (l₁ l₂ : List α) : Prop := ∃ l, l ~ l₁ ∧ l <+ l₂
+@[expose] def Subperm (l₁ l₂ : List α) : Prop := ∃ l, l ~ l₁ ∧ l <+ l₂
 
 @[inherit_doc] scoped infixl:50 " <+~ " => Subperm
 
@@ -1379,16 +1004,115 @@ def Subperm (l₁ l₂ : List α) : Prop := ∃ l, l ~ l₁ ∧ l <+ l₂
 `O(|l₁| * (|l₁| + |l₂|))`. Computes whether `l₁` is a sublist of a permutation of `l₂`.
 See `isSubperm_iff` for a characterization in terms of `List.Subperm`.
 -/
-def isSubperm [BEq α] (l₁ l₂ : List α) : Bool := ∀ x ∈ l₁, count x l₁ ≤ count x l₂
+@[expose] def isSubperm [BEq α] (l₁ l₂ : List α) : Bool := ∀ x ∈ l₁, count x l₁ ≤ count x l₂
 
 /--
-`O(|l| + |r|)`. Merge two lists using `s` as a switch.
+`O(|l|)`. Inserts `a` in `l` right before the first element such that `p` is true, or at the end of
+the list if `p` always false on `l`.
 -/
-def merge (s : α → α → Bool) (l r : List α) : List α :=
-  loop l r []
+@[expose] def insertP (p : α → Bool) (a : α) (l : List α) : List α :=
+  loop l []
 where
-  /-- Inner loop for `List.merge`. Tail recursive. -/
-  loop : List α → List α → List α → List α
-  | [], r, t => reverseAux t r
-  | l, [], t => reverseAux t l
-  | a::l, b::r, t => bif s a b then loop l (b::r) (a::t) else loop (a::l) r (b::t)
+  /-- Inner loop for `insertP`. Tail recursive. -/
+  loop : List α → List α → List α
+  | [], r => reverseAux (a :: r) [] -- Note: `reverseAux` is tail recursive.
+  | b :: l, r => bif p b then reverseAux (a :: r) (b :: l) else loop l (b :: r)
+
+/-- `dropPrefix? l p` returns
+`some r` if `l = p' ++ r` for some `p'` which is paiwise `==` to `p`,
+and `none` otherwise. -/
+@[expose] def dropPrefix? [BEq α] : List α → List α → Option (List α)
+  | list, [] => some list
+  | [], _ :: _ => none
+  | a :: as, b :: bs => if a == b then dropPrefix? as bs else none
+
+/-- `dropSuffix? l s` returns
+`some r` if `l = r ++ s'` for some `s'` which is paiwise `==` to `s`,
+and `none` otherwise. -/
+@[expose] def dropSuffix? [BEq α] (l s : List α) : Option (List α) :=
+  let (r, s') := l.splitAt (l.length - s.length)
+  if s' == s then some r else none
+
+/-- `dropInfix? l i` returns
+`some (p, s)` if `l = p ++ i' ++ s` for some `i'` which is paiwise `==` to `i`,
+and `none` otherwise.
+
+Note that this is an inefficient implementation, and if computation time is a concern you should be
+using the Knuth-Morris-Pratt algorithm as implemented in `Batteries.Data.List.Matcher`.
+-/
+@[expose] def dropInfix? [BEq α] (l i : List α) : Option (List α × List α) :=
+  go l []
+where
+  /-- Inner loop for `dropInfix?`. -/
+  go : List α → List α → Option (List α × List α)
+  | [], acc => if i.isEmpty then some (acc.reverse, []) else none
+  | a :: as, acc => match (a :: as).dropPrefix? i with
+    | none => go as (a :: acc)
+    | some s => (acc.reverse, s)
+
+/--
+Computes the partial sums of the elements of a list.
+
+Examples:
+
+`[a, b, c].partialSums = [0, 0 + a, (0 + a) + b, ((0 + a) + b) + c]`
+`[1, 2, 3].partialSums = [0, 1, 3, 6]`
+-/
+@[expose] def partialSums [Add α] [Zero α] (l : List α) : List α :=
+  l.scanl (· + ·) 0
+
+/--
+Computes the partial products of the elements of a list.
+
+Examples:
+
+`[a, b, c].partialProds = [1, 1 * a, (1 * a) * b, ((1 * a) * b) * c]`
+`[2, 3, 5].partialProds = [1, 2, 6, 30]`
+-/
+@[expose] def partialProds [Mul α] [One α] (l : List α) : List α :=
+  l.scanl (· * ·) 1
+
+/-- `swapAt xs i v` sets position `i` of `xs` to `v` and returns the displaced
+element, or `v` itself (with `xs` unchanged) if `i` is out of bounds. -/
+@[expose] def swapAt (xs : List α) (i : Nat) (v : α) : α × List α := (xs[i]?.getD v, xs.set i v)
+
+/-- Tail-recursive version of `swapAt`. -/
+@[inline] def swapAtTR (l : List α) (i : Nat) (v : α) : α × List α := go l i #[] where
+  /-- Inner loop for `swapAtTR`. -/
+  @[specialize] go : List α → Nat → Array α → α × List α
+  | [], _, _ => (v, l)
+  | a :: xs, 0, acc => (a, acc.toListAppend (v :: xs))
+  | a :: xs, i + 1, acc => go xs i (acc.push a)
+
+@[csimp] theorem swapAt_eq_swapAtTR : @swapAt = @swapAtTR := by
+  funext α xs i v
+  let rec go : ∀ xs i (acc : Array α), swapAtTR.go (acc.toList ++ xs) v xs i acc =
+        (xs[i]?.getD v, acc.toList ++ xs.set i v)
+  | [], _, _ | _::_, 0, _ => by simp [swapAtTR.go]
+  | a::xs, i+1, acc => by simpa [swapAtTR.go] using go xs i (acc.push a)
+  exact (go xs i #[]).symm
+
+/-- `l.swap i j` exchanges the elements at positions `i` and `j` of `l`.
+If either index is out of bounds, `l` is returned unchanged. -/
+@[expose] def swap : List α → Nat → Nat → List α
+  | [], _, _ => [] | a :: xs, 0, 0 => a :: xs
+  | a :: xs, 0, i + 1 | a :: xs, i + 1, 0 => xs[i]?.getD a :: xs.set i a
+  | a :: xs, i + 1, j + 1 => a :: swap xs i j
+
+/-- Tail-recursive version of `swap`. -/
+@[inline] def swapTR (l : List α) (i j : Nat) : List α := go l i j #[] where
+  /-- Inner loop for `swapTR`. -/
+  @[specialize] go : List α → Nat → Nat → Array α → List α
+  | [], _, _, _ | _ :: _, 0, 0, _ => l
+  | a :: xs, 0, i + 1, acc | a :: xs, i + 1, 0, acc =>
+    acc.toListAppend (List.cons.uncurry (swapAt xs i a))
+  | a :: xs, i + 1, j + 1, acc => go xs i j (acc.push a)
+
+@[csimp] theorem swap_eq_swapTR : @swap = @swapTR := by
+  funext α l i j
+  let rec go : ∀ xs i j (acc : Array α),
+      swapTR.go (acc.toList ++ xs) xs i j acc = acc.toList ++ swap xs i j
+  | [], _, _, _ | _::_, 0, 0, _ | _::_, 0, _+1, _ | _::_, _+1, 0, _ => by
+    simp [swapTR.go, swap, swapAt]
+  | x::xs, i+1, j+1, acc => by simpa [swapTR.go, swap] using go xs i j (acc.push x)
+  exact (go l i j #[]).symm

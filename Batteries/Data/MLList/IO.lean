@@ -1,10 +1,13 @@
 /-
-Copyright (c) 2023 Scott Morrison. All rights reserved.
+Copyright (c) 2023 Kim Morrison. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Scott Morrison
+Authors: Kim Morrison
 -/
-import Batteries.Lean.System.IO
-import Batteries.Data.MLList.Basic
+module
+
+public import Batteries.Data.MLList.Basic
+
+public section
 
 /-!
 # IO operations using monadic lazy lists.

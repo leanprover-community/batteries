@@ -3,12 +3,18 @@ Copyright (c) 2022 Mario Carneiro. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro
 -/
-import Lean.Elab.Command
-import Lean.Linter.Util
-import Batteries.Lean.AttributeExtra
+module
 
-namespace Std.Linter
-open Lean Elab Command Linter
+public meta import Batteries.Lean.AttributeExtra
+public meta import Lean.Linter.Basic
+public meta import Lean.Elab.InfoTree.Types
+import Lean.Message
+import Lean.Syntax
+
+public meta section
+
+namespace Batteries.Linter
+open Lean Elab Command Linter Std
 
 /--
 Enables the 'unnecessary `<;>`' linter. This will warn whenever the `<;>` tactic combinator
@@ -44,7 +50,7 @@ example : True := by
 namespace UnnecessarySeqFocus
 
 /-- Gets the value of the `linter.unnecessarySeqFocus` option. -/
-def getLinterUnnecessarySeqFocus (o : Options) : Bool :=
+def getLinterUnnecessarySeqFocus (o : LinterOptions) : Bool :=
   getLinterValue linter.unnecessarySeqFocus o
 
 /--
@@ -67,36 +73,14 @@ initialize multigoalAttr : TagAttributeExtra ←
     ``Parser.Tactic.Conv.case',
     ``Parser.Tactic.rotateLeft,
     ``Parser.Tactic.rotateRight,
-    ``Parser.Tactic.tacticShow_,
+    ``Parser.Tactic.show,
     ``Parser.Tactic.tacticStop_
   ]
 
-/-- The information we record for each `<;>` node appearing in the syntax. -/
-structure Entry where
-  /-- The `<;>` node itself. -/
-  stx : Syntax
-  /--
-  * `true`: this `<;>` has been used unnecessarily at least once
-  * `false`: it has never been executed
-  * If it has been used properly at least once, the entry is removed from the table.
-  -/
-  used : Bool
-
-/-- The monad for collecting used tactic syntaxes. -/
-abbrev M (ω) := StateRefT (HashMap String.Range Entry) (ST ω)
-
-/-- True if this is a `<;>` node in either `tactic` or `conv` classes. -/
-@[inline] def isSeqFocus (k : SyntaxNodeKind) : Bool :=
-  k == ``Parser.Tactic.«tactic_<;>_» || k == ``Parser.Tactic.Conv.«conv_<;>_»
-
-/-- Accumulates the set of tactic syntaxes that should be evaluated at least once. -/
-@[specialize] partial def getTactics {ω} (stx : Syntax) : M ω Unit := do
-  if let .node _ k args := stx then
-    if isSeqFocus k then
-      let r := stx.getRange? true
-      if let some r := r then
-        modify fun m => m.insert r { stx, used := false }
-    args.forM getTactics
+/-- The monad for collecting used tactic syntaxes.
+- `some stx` means that this `<;>` syntax has only been used unnecessarily.
+- `none` means that this `<;>` syntax was necessary at least once, so we won't warn about it. -/
+abbrev M := StateRefT (Std.HashMap Lean.Syntax.Range (Option Syntax)) BaseIO
 
 /--
 Traverse the info tree down a given path.
@@ -112,57 +96,54 @@ def getPath : Info → PersistentArray InfoTree → List ((n : Nat) × Fin n) �
 mutual
 variable (env : Environment)
 /-- Search for tactic executions in the info tree and remove executed tactic syntaxes. -/
-partial def markUsedTacticsList (trees : PersistentArray InfoTree) : M ω Unit :=
+partial def markUsedTacticsList (trees : PersistentArray InfoTree) : M Unit :=
   trees.forM markUsedTactics
 
 /-- Search for tactic executions in the info tree and remove executed tactic syntaxes. -/
-partial def markUsedTactics : InfoTree → M ω Unit
+partial def markUsedTactics : InfoTree → M Unit
   | .node i c => do
-    if let .ofTacticInfo i := i then
-      if let some r := i.stx.getRange? true then
-      if let some entry := (← get).find? r then
-      if i.stx.getKind == ``Parser.Tactic.«tactic_<;>_» then
-        let isBad := do
-          unless i.goalsBefore.length == 1 || !multigoalAttr.hasTag env i.stx[0].getKind do
-            none
-          -- Note: this uses the exact sequence of tactic applications
-          -- in the macro expansion of `<;> : tactic`
-          let .ofTacticInfo i ← getPath (.ofTacticInfo i) c
-            [⟨1, 0⟩, ⟨2, 1⟩, ⟨1, 0⟩, ⟨5, 0⟩] | none
-          guard <| i.goalsAfter.length == 1
-        modify fun s => if isBad.isSome then s.insert r { entry with used := true } else s.erase r
-      else if i.stx.getKind == ``Parser.Tactic.Conv.«conv_<;>_» then
-        let isBad := do
-          unless i.goalsBefore.length == 1 || !multigoalAttr.hasTag env i.stx[0].getKind do
-            none
-          -- Note: this uses the exact sequence of tactic applications
-          -- in the macro expansion of `<;> : conv`
-          let .ofTacticInfo i ← getPath (.ofTacticInfo i) c
-            [⟨1, 0⟩, ⟨1, 0⟩, ⟨1, 0⟩, ⟨1, 0⟩, ⟨1, 0⟩, ⟨2, 1⟩, ⟨1, 0⟩, ⟨5, 0⟩] | none
-          guard <| i.goalsAfter.length == 1
-        modify fun s => if isBad.isSome then s.insert r { entry with used := true } else s.erase r
     markUsedTacticsList c
+    let .ofTacticInfo i := i | pure ()
+    if i.stx.getKind == ``Parser.Tactic.«tactic_<;>_» then
+      let some r := i.stx.getRange? true | pure ()
+      let isBad := do
+        unless i.goalsBefore.length == 1 || !multigoalAttr.hasTag env i.stx[0].getKind do
+          none
+        -- Note: this uses the exact sequence of tactic applications
+        -- in the macro expansion of `<;> : tactic`
+        let .ofTacticInfo i ← getPath (.ofTacticInfo i) c
+          [⟨1, 0⟩, ⟨2, 1⟩, ⟨1, 0⟩, ⟨5, 0⟩] | none
+        guard <| i.goalsAfter.length == 1
+      modify fun s => if isBad.isSome then s.insertIfNew r i.stx else s.insert r none
+    else if i.stx.getKind == ``Parser.Tactic.Conv.«conv_<;>_» then
+      let some r := i.stx.getRange? true | pure ()
+      let isBad := do
+        unless i.goalsBefore.length == 1 || !multigoalAttr.hasTag env i.stx[0].getKind do
+          none
+        -- Note: this uses the exact sequence of tactic applications
+        -- in the macro expansion of `<;> : conv`
+        let .ofTacticInfo i ← getPath (.ofTacticInfo i) c
+          [⟨1, 0⟩, ⟨1, 0⟩, ⟨1, 0⟩, ⟨1, 0⟩, ⟨1, 0⟩, ⟨2, 1⟩, ⟨1, 0⟩, ⟨5, 0⟩] | none
+        guard <| i.goalsAfter.length == 1
+      modify fun s => if isBad.isSome then s.insertIfNew r i.stx else s.insert r none
   | .context _ t => markUsedTactics t
   | .hole _ => pure ()
 
 end
 
-/-- The main entry point to the unused tactic linter. -/
+@[inherit_doc Batteries.Linter.linter.unnecessarySeqFocus]
 def unnecessarySeqFocusLinter : Linter where run := withSetOptionIn fun stx => do
-  unless getLinterUnnecessarySeqFocus (← getOptions) && (← getInfoState).enabled do
+  unless getLinterUnnecessarySeqFocus (← getLinterOptions) && (← getInfoState).enabled do
     return
   if (← get).messages.hasErrors then
     return
   let trees ← getInfoTrees
   let env ← getEnv
-  let go {ω} : M ω Unit := do
-    getTactics stx
-    markUsedTacticsList env trees
-  let (_, map) := runST fun _ => go.run {}
-  let unused := map.fold (init := #[]) fun acc r { stx, used } =>
-    if used then acc.push (stx[1].getRange?.getD r, stx[1]) else acc
-  let key (r : String.Range) := (r.start.byteIdx, (-r.stop.byteIdx : Int))
-  let mut last : String.Range := ⟨0, 0⟩
+  let (_, map) ← markUsedTacticsList env trees |>.run {}
+  let unused := map.fold (init := #[]) fun acc r stx? =>
+    if let some stx := stx? then acc.push (stx[1].getRange?.getD r, stx[1]) else acc
+  let key (r : Lean.Syntax.Range) := (r.start.byteIdx, (-r.stop.byteIdx : Int))
+  let mut last : Lean.Syntax.Range := ⟨0, 0⟩
   for (r, stx) in let _ := @lexOrd; let _ := @ltOfOrd.{0}; unused.qsort (key ·.1 < key ·.1) do
     if last.start ≤ r.start && r.stop ≤ last.stop then continue
     logLint linter.unnecessarySeqFocus stx

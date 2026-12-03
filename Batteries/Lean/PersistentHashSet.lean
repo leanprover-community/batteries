@@ -3,14 +3,17 @@ Copyright (c) 2022 Jannis Limperg. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Jannis Limperg
 -/
+module
 
-import Lean.Data.PersistentHashSet
+public import Lean.Data.PersistentHashSet
+
+public section
 
 namespace Lean.PersistentHashSet
 
 variable [BEq α] [Hashable α]
 
-instance : ForIn m (PersistentHashSet α) α where
+instance [Monad m] : ForIn m (PersistentHashSet α) α where
   forIn s init step := do
     let mut state := init
     for (k, _) in s.set do
@@ -55,16 +58,6 @@ def all (s : PersistentHashSet α) (f : α → Bool) : Bool :=
 
 instance : BEq (PersistentHashSet α) where
   beq s t := s.all (t.contains ·) && t.all (s.contains ·)
-
-/--
-Similar to `insert`, but also returns a Boolean flag indicating whether an
-existing entry has been replaced with `a => b`.
--/
-@[inline]
-def insert' (s : PersistentHashSet α) (a : α) : PersistentHashSet α × Bool :=
-  let oldSize := s.size
-  let s := s.insert a
-  (s, s.size == oldSize)
 
 /--
 Insert all elements from a collection into a `PersistentHashSet`.

@@ -1,2 +1,4 @@
-import Batteries.Data.DArray.Basic
-import Batteries.Data.DArray.Lemmas
+module -- deprecated_module: ignore
+
+public import Batteries.Data.DArray.Basic
+public import Batteries.Data.DArray.Lemmas

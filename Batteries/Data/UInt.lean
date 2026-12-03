@@ -3,18 +3,16 @@ Copyright (c) 2023 François G. Dorais. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: François G. Dorais, Mario Carneiro
 -/
-import Batteries.Classes.Order
+module
+
+public import Batteries.Classes.Order
+
+public section
 
 /-! ### UInt8 -/
 
 @[ext] theorem UInt8.ext : {x y : UInt8} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
-
-theorem UInt8.ext_iff {x y : UInt8} : x = y ↔ x.toNat = y.toNat := ⟨congrArg _, UInt8.ext⟩
-
-@[simp] theorem UInt8.val_val_eq_toNat (x : UInt8) : x.val.val = x.toNat := rfl
-
-theorem UInt8.toNat_lt (x : UInt8) : x.toNat < 2 ^ 8 := x.val.isLt
 
 @[simp] theorem UInt8.toUInt16_toNat (x : UInt8) : x.toUInt16.toNat = x.toNat := rfl
 
@@ -22,25 +20,42 @@ theorem UInt8.toNat_lt (x : UInt8) : x.toNat < 2 ^ 8 := x.val.isLt
 
 @[simp] theorem UInt8.toUInt64_toNat (x : UInt8) : x.toUInt64.toNat = x.toNat := rfl
 
-theorem UInt8.le_antisymm_iff {x y : UInt8} : x = y ↔ x ≤ y ∧ y ≤ x :=
-  UInt8.ext_iff.trans Nat.le_antisymm_iff
+instance : Std.LawfulOrd UInt8 :=
+  Std.LawfulCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
+    (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt8.le_antisymm
 
-theorem UInt8.le_antisymm {x y : UInt8} (h1 : x ≤ y) (h2 : y ≤ x) : x = y :=
-  UInt8.le_antisymm_iff.2 ⟨h1, h2⟩
+theorem UInt8.le_iff_toNat_le_toNat {x y : UInt8} : x ≤ y ↔ x.toNat ≤ y.toNat := .rfl
 
-instance : Batteries.LawfulOrd UInt8 := .compareOfLessAndEq
-  (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt8.le_antisymm
+theorem UInt8.lt_iff_toNat_lt_toNat {x y : UInt8} : x < y ↔ x.toNat < y.toNat := .rfl
+
+theorem UInt8.compare_eq_toNat_compare_toNat (x y : UInt8) :
+    compare x y = compare x.toNat y.toNat := by
+  simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt8.ext_iff]
+
+theorem UInt8.toNat_max (x y : UInt8) : (max x y).toNat = max x.toNat y.toNat := by
+  rw [UInt8.max_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_right h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
+
+theorem UInt8.toNat_min (x y : UInt8) : (min x y).toNat = min x.toNat y.toNat := by
+  rw [UInt8.min_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_left h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
 /-! ### UInt16 -/
 
 @[ext] theorem UInt16.ext : {x y : UInt16} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
-
-theorem UInt16.ext_iff {x y : UInt16} : x = y ↔ x.toNat = y.toNat := ⟨congrArg _, UInt16.ext⟩
-
-theorem UInt16.toNat_lt (x : UInt16) : x.toNat < 2 ^ 16 := x.val.isLt
-
-@[simp] theorem UInt16.val_val_eq_toNat (x : UInt16) : x.val.val = x.toNat := rfl
 
 @[simp] theorem UInt16.toUInt8_toNat (x : UInt16) : x.toUInt8.toNat = x.toNat % 2 ^ 8 := rfl
 
@@ -48,25 +63,42 @@ theorem UInt16.toNat_lt (x : UInt16) : x.toNat < 2 ^ 16 := x.val.isLt
 
 @[simp] theorem UInt16.toUInt64_toNat (x : UInt16) : x.toUInt64.toNat = x.toNat := rfl
 
-theorem UInt16.le_antisymm_iff {x y : UInt16} : x = y ↔ x ≤ y ∧ y ≤ x :=
-  UInt16.ext_iff.trans Nat.le_antisymm_iff
+instance : Std.LawfulOrd UInt16 :=
+  Std.LawfulCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
+    (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt16.le_antisymm
 
-theorem UInt16.le_antisymm {x y : UInt16} (h1 : x ≤ y) (h2 : y ≤ x) : x = y :=
-  UInt16.le_antisymm_iff.2 ⟨h1, h2⟩
+theorem UInt16.le_iff_toNat_le_toNat {x y : UInt16} : x ≤ y ↔ x.toNat ≤ y.toNat := .rfl
 
-instance : Batteries.LawfulOrd UInt16 := .compareOfLessAndEq
-  (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt16.le_antisymm
+theorem UInt16.lt_iff_toNat_lt_toNat {x y : UInt16} : x < y ↔ x.toNat < y.toNat := .rfl
+
+theorem UInt16.compare_eq_toNat_compare_toNat (x y : UInt16) :
+    compare x y = compare x.toNat y.toNat := by
+  simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt16.ext_iff]
+
+theorem UInt16.toNat_max (x y : UInt16) : (max x y).toNat = max x.toNat y.toNat := by
+  rw [UInt16.max_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_right h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
+
+theorem UInt16.toNat_min (x y : UInt16) : (min x y).toNat = min x.toNat y.toNat := by
+  rw [UInt16.min_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_left h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
 /-! ### UInt32 -/
 
 @[ext] theorem UInt32.ext : {x y : UInt32} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
-
-theorem UInt32.ext_iff {x y : UInt32} : x = y ↔ x.toNat = y.toNat := ⟨congrArg _, UInt32.ext⟩
-
-@[simp] theorem UInt32.val_val_eq_toNat (x : UInt32) : x.val.val = x.toNat := rfl
-
-theorem UInt32.toNat_lt (x : UInt32) : x.toNat < 2 ^ 32 := x.val.isLt
 
 @[simp] theorem UInt32.toUInt8_toNat (x : UInt32) : x.toUInt8.toNat = x.toNat % 2 ^ 8 := rfl
 
@@ -74,25 +106,42 @@ theorem UInt32.toNat_lt (x : UInt32) : x.toNat < 2 ^ 32 := x.val.isLt
 
 @[simp] theorem UInt32.toUInt64_toNat (x : UInt32) : x.toUInt64.toNat = x.toNat := rfl
 
-theorem UInt32.le_antisymm_iff {x y : UInt32} : x = y ↔ x ≤ y ∧ y ≤ x :=
-  UInt32.ext_iff.trans Nat.le_antisymm_iff
+instance : Std.LawfulOrd UInt32 :=
+  Std.LawfulCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
+    (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt32.le_antisymm
 
-theorem UInt32.le_antisymm {x y : UInt32} (h1 : x ≤ y) (h2 : y ≤ x) : x = y :=
-  UInt32.le_antisymm_iff.2 ⟨h1, h2⟩
+theorem UInt32.le_iff_toNat_le_toNat {x y : UInt32} : x ≤ y ↔ x.toNat ≤ y.toNat := .rfl
 
-instance : Batteries.LawfulOrd UInt32 := .compareOfLessAndEq
-  (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt32.le_antisymm
+theorem UInt32.lt_iff_toNat_lt_toNat {x y : UInt32} : x < y ↔ x.toNat < y.toNat := .rfl
+
+theorem UInt32.compare_eq_toNat_compare_toNat (x y : UInt32) :
+    compare x y = compare x.toNat y.toNat := by
+  simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt32.ext_iff]
+
+theorem UInt32.toNat_max (x y : UInt32) : (max x y).toNat = max x.toNat y.toNat := by
+  rw [UInt32.max_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_right h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
+
+theorem UInt32.toNat_min (x y : UInt32) : (min x y).toNat = min x.toNat y.toNat := by
+  rw [UInt32.min_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_left h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
 /-! ### UInt64 -/
 
 @[ext] theorem UInt64.ext : {x y : UInt64} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
-
-theorem UInt64.ext_iff {x y : UInt64} : x = y ↔ x.toNat = y.toNat := ⟨congrArg _, UInt64.ext⟩
-
-@[simp] theorem UInt64.val_val_eq_toNat (x : UInt64) : x.val.val = x.toNat := rfl
-
-theorem UInt64.toNat_lt (x : UInt64) : x.toNat < 2 ^ 64 := x.val.isLt
 
 @[simp] theorem UInt64.toUInt8_toNat (x : UInt64) : x.toUInt8.toNat = x.toNat % 2 ^ 8 := rfl
 
@@ -100,51 +149,60 @@ theorem UInt64.toNat_lt (x : UInt64) : x.toNat < 2 ^ 64 := x.val.isLt
 
 @[simp] theorem UInt64.toUInt32_toNat (x : UInt64) : x.toUInt32.toNat = x.toNat % 2 ^ 32 := rfl
 
-theorem UInt64.le_antisymm_iff {x y : UInt64} : x = y ↔ x ≤ y ∧ y ≤ x :=
-  UInt64.ext_iff.trans Nat.le_antisymm_iff
+instance : Std.LawfulOrd UInt64 :=
+  Std.LawfulCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
+    (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt64.le_antisymm
 
-theorem UInt64.le_antisymm {x y : UInt64} (h1 : x ≤ y) (h2 : y ≤ x) : x = y :=
-  UInt64.le_antisymm_iff.2 ⟨h1, h2⟩
+theorem UInt64.le_iff_toNat_le_toNat {x y : UInt64} : x ≤ y ↔ x.toNat ≤ y.toNat := .rfl
 
-instance : Batteries.LawfulOrd UInt64 := .compareOfLessAndEq
-  (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt UInt64.le_antisymm
+theorem UInt64.lt_iff_toNat_lt_toNat {x y : UInt64} : x < y ↔ x.toNat < y.toNat := .rfl
+
+theorem UInt64.compare_eq_toNat_compare_toNat (x y : UInt64) :
+    compare x y = compare x.toNat y.toNat := by
+  simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt64.ext_iff]
+
+theorem UInt64.toNat_max (x y : UInt64) : (max x y).toNat = max x.toNat y.toNat := by
+  rw [UInt64.max_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_right h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
+
+theorem UInt64.toNat_min (x y : UInt64) : (min x y).toNat = min x.toNat y.toNat := by
+  rw [UInt64.min_def]
+  split
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_left h]
+  · next h =>
+      rw [le_iff_toNat_le_toNat] at h
+      rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
 /-! ### USize -/
 
 @[ext] theorem USize.ext : {x y : USize} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
 
-theorem USize.ext_iff {x y : USize} : x = y ↔ x.toNat = y.toNat := ⟨congrArg _, USize.ext⟩
+theorem USize.toUInt64_toNat (x : USize) : x.toUInt64.toNat = x.toNat := by simp
 
-@[simp] theorem USize.val_val_eq_toNat (x : USize) : x.val.val = x.toNat := rfl
+theorem UInt32.toUSize_toNat (x : UInt32) : x.toUSize.toNat = x.toNat := by simp
 
-theorem USize.size_eq : USize.size = 2 ^ System.Platform.numBits := by
-  have : 1 ≤ 2 ^ System.Platform.numBits := Nat.succ_le_of_lt (Nat.two_pow_pos _)
-  rw [USize.size, Nat.sub_add_cancel this]
+instance : Std.LawfulOrd USize :=
+  Std.LawfulCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
+    (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt USize.le_antisymm
 
-theorem USize.le_size : 2 ^ 32 ≤ USize.size := by
-  rw [size_eq]
-  apply Nat.pow_le_pow_of_le_right (by decide)
-  cases System.Platform.numBits_eq <;> simp_arith [*]
+theorem USize.toNat_ofNat_of_le_of_lt (h : n < USize.size) (hn : i ≤ n) :
+    (USize.ofNat i).toNat = i :=
+  USize.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt ‹_› ‹_›)
 
-theorem USize.size_le : USize.size ≤ 2 ^ 64 := by
-  rw [size_eq]
-  apply Nat.pow_le_pow_of_le_right (by decide)
-  cases System.Platform.numBits_eq <;> simp_arith [*]
-
-theorem USize.toNat_lt (x : USize) : x.toNat < 2 ^ System.Platform.numBits := by
-  rw [←USize.size_eq]; exact x.val.isLt
-
-@[simp] theorem USize.toUInt64_toNat (x : USize) : x.toUInt64.toNat = x.toNat := by
-  simp only [USize.toUInt64, UInt64.toNat]; rfl
-
-@[simp] theorem UInt32.toUSize_toNat (x : UInt32) : x.toUSize.toNat = x.toNat := rfl
-
-theorem USize.le_antisymm_iff {x y : USize} : x = y ↔ x ≤ y ∧ y ≤ x :=
-  USize.ext_iff.trans Nat.le_antisymm_iff
-
-theorem USize.le_antisymm {x y : USize} (h1 : x ≤ y) (h2 : y ≤ x) : x = y :=
-  USize.le_antisymm_iff.2 ⟨h1, h2⟩
-
-instance : Batteries.LawfulOrd USize := .compareOfLessAndEq
-  (fun _ => Nat.lt_irrefl _) Nat.lt_trans Nat.not_lt USize.le_antisymm
+theorem USize.pred_toNat {i : USize} (h_gt : 0 < i) :
+    (i - 1).toNat = i.toNat - 1 := by
+  have h_gt_nat := USize.lt_iff_toNat_lt.mp h_gt
+  have h_bound := i.toNat_lt_size
+  cases System.Platform.numBits_eq
+  all_goals
+    simp_all only [USize.size, USize.toNat_sub, USize.reduceToNat]
+    omega

@@ -3,7 +3,11 @@ Copyright (c) 2022 Mario Carneiro. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Mario Carneiro
 -/
-import Lean.Elab.Term
+module
+
+public import Lean.Elab.Binders
+
+public section
 
 /-!
 # Additional operations on Expr and related types
@@ -24,38 +28,12 @@ def toSyntax (e : Expr) : TermElabM Syntax.Term := withFreshMacroScope do
   mvar.mvarId!.assign e
   pure stx
 
-/--
-Returns the number of leading `∀` binders of an expression. Ignores metadata.
--/
-def forallArity : Expr → Nat
-  | mdata _ b => forallArity b
-  | forallE _ _ body _ => 1 + forallArity body
-  | _ => 0
-
-/--
-Returns the number of leading `λ` binders of an expression. Ignores metadata.
--/
-def lambdaArity : Expr → Nat
-  | mdata _ b => lambdaArity b
-  | lam _ _ b _ => 1 + lambdaArity b
-  | _ => 0
-
-/-- Like `getAppNumArgs` but ignores metadata. -/
-def getAppNumArgs' (e : Expr) : Nat :=
-  go e 0
-where
-  /-- Auxiliary definition for `getAppNumArgs'`. -/
-  go : Expr → Nat → Nat
-    | mdata _ b, n => go b n
-    | app f _  , n => go f (n + 1)
-    | _        , n => n
-
 /-- Like `withApp` but ignores metadata. -/
 @[inline]
 def withApp' (e : Expr) (k : Expr → Array Expr → α) : α :=
-  let dummy := mkSort levelZero
+  let dummy := mkSort .zero
   let nargs := e.getAppNumArgs'
-  go e (mkArray nargs dummy) (nargs - 1)
+  go e (.replicate nargs dummy) (nargs - 1)
 where
   /-- Auxiliary definition for `withApp'`. -/
   @[specialize]
@@ -123,3 +101,14 @@ def intLit! (e : Expr) : Int :=
     .negOfNat e.appArg!.natLit!
   else
     panic! "not a raw integer literal"
+
+
+open Lean Elab Term in
+/-- Annotates a `binderIdent` with the binder information from an `fvar`. -/
+def addLocalVarInfoForBinderIdent (fvar : Expr) (tk : TSyntax ``binderIdent) : MetaM Unit :=
+  -- the only TermElabM thing we do in `addLocalVarInfo` is check inPattern,
+  -- which we assume is always false for this function
+  discard <| TermElabM.run do
+    match tk with
+    | `(binderIdent| $n:ident) => Elab.Term.addLocalVarInfo n fvar
+    | tk => Elab.Term.addLocalVarInfo (Unhygienic.run `(_%$tk)) fvar
