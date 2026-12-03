@@ -22,3 +22,26 @@ example (f : (i : Fin 1) → Nat) : viaCases (.mk f) = f 0 := by simp [viaCases]
 def pushed (a : DArray 1 fun _ => Nat) : String := (a.push "qux").get 1
 
 def popped (a : DArray 2 fun _ => Nat) : Nat := (a.pop.set 0 (v := 3)).get 0
+
+/-! ### grind -/
+
+example (a : DArray n α) (i) (v : α i) : (a.fset i v).fget i = v := by grind
+
+example (a : DArray n α) (i j) (v : α i) (h : i ≠ j) : (a.fset i v).fget j = a.fget j := by grind
+
+example (a : DArray n α) (i) (v w : α i) : (a.fset i v).fset i w = a.fset i w := by grind
+
+example (a : DArray n α) (i) : a.fset i (a.fget i) = a := by grind
+
+example (a : DArray n α) (i) (t : α i → α i) : (a.modify i t).fget i = t (a.fget i) := by grind
+
+example (a : DArray n α) (i j) (h : i ≠ j) (v : α i) (w : α j) :
+    ((a.fset i v).fset j w).fget i = v := by grind
+
+example (a : DArray n α) (i j) (h : i ≠ j) (v : α i) (w : α j) :
+    (a.fset i v).fset j w = (a.fset j w).fset i v := by grind
+
+example (a b : DArray n α) (h : ∀ i, a.fget i = b.fget i) : a = b := by grind
+
+example (a : DArray n fun _ => Nat) (i j) :
+    ((a.fset i 3).fget j = 3) ∨ a.fget j = (a.fset i 3).fget j := by grind

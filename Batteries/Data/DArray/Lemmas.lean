@@ -11,7 +11,7 @@ public section
 
 namespace Batteries.DArray
 
-@[ext]
+@[ext, grind ext]
 protected theorem ext {a b : DArray n α} (h : ∀ i, a.fget i = b.fget i) : a = b := by
   rw [← mk_fget a, ← mk_fget b, funext h]
 
@@ -25,14 +25,15 @@ theorem fset_mk {α : Fin n → Type _} {init : (i : Fin n) → α i} (i : Fin n
     DArray.fset (.mk init) i v = .mk fun j => if h : i = j then h ▸ v else init j := by
   simp [DArray.fset, DArray.get]
 
-@[simp]
+@[simp, grind =]
 theorem fget_fset (a : DArray n α) (i : Fin n) (v : α i) : (a.fset i v).fget i = v := by
   simp [DArray.fset]
 
+@[grind =]
 theorem fget_fset_ne (a : DArray n α) (v : α i) (h : i ≠ j) : (a.fset i v).fget j = a.fget j := by
   simp [DArray.fset, DArray.get, h]
 
-@[simp]
+@[simp, grind =]
 theorem fset_fset (a : DArray n α) (i : Fin n) (v w : α i) :
     (a.fset i v).fset i w = a.fset i w := by
   ext j
@@ -41,7 +42,7 @@ theorem fset_fset (a : DArray n α) (i : Fin n) (v w : α i) :
   else
     rw [fget_fset_ne _ _ h, fget_fset_ne _ _ h, fget_fset_ne _ _ h]
 
-@[simp]
+@[simp, grind =]
 theorem fset_fget (a : DArray n α) (i : Fin n) : a.fset i (a.fget i) = a := by
   ext j
   if h : i = j then
@@ -74,10 +75,11 @@ theorem fget_modifyF [Functor f] [LawfulFunctor f] (a : DArray n α) (i : Fin n)
     (t : α i → f (α i)) : (DArray.fget . i) <$> a.modifyF i t = t (a.fget i) := by
   simp [DArray.modifyF]
 
-@[simp]
+@[simp, grind =]
 theorem fget_modify (a : DArray n α) (i : Fin n) (t : α i → α i) :
     (a.modify i t).fget i = t (a.fget i) := fget_modifyF (f:=Id) a i t
 
+@[grind =]
 theorem fget_modify_ne (a : DArray n α) (t : α i → α i) (h : i ≠ j) :
     (a.modify i t).fget j = a.fget j := fget_fset_ne _ _ h
 
@@ -123,7 +125,7 @@ theorem fget_push_last {α : Fin n → Type u} {β : Type u} (a : DArray n α) (
     (a.push v).fget (Fin.last n) = cast (Push_of_not_lt (Nat.lt_irrefl n)).symm v := by
   simp [DArray.push]
 
-@[simp]
+@[simp, grind =]
 theorem fget_pop {α : Fin (n+1) → Type u} (a : DArray (n+1) α) (i : Fin n) :
     a.pop.fget i = a.fget i.castSucc := by
   simp [DArray.pop]; rfl
@@ -220,3 +222,35 @@ theorem pop_fset_castSucc {α : Fin (n+1) → Type u} (a : DArray (n+1) α) (i :
     cases h; rw [fget_pop, fget_fset, fget_fset]
   else
     rw [fget_pop, fget_fset_ne _ _ h, fget_fset_ne _ _ (by simpa [Fin.ext_iff] using h), fget_pop]
+
+theorem push_fset {α : Fin n → Type u} {β : Type u} (a : DArray n α) (i : Fin n) (v : α i) (w : β) :
+    (a.fset i v).push w =
+      (a.push w).fset i.castSucc (cast (Push_of_lt (i := i.castSucc) i.isLt).symm v) := by
+  ext j
+  if h : j.val < n then
+    rw [fget_push_lt _ _ h]
+    if hi : i.val = j.val then
+      cases (Fin.ext hi : i.castSucc = j)
+      rw [fget_fset]; simp
+    else
+      rw [fget_fset_ne _ _ (by simpa [Fin.ext_iff] using hi),
+        fget_fset_ne _ _ (by simpa [Fin.ext_iff] using hi), fget_push_lt _ _ h]
+  else
+    cases (Fin.ext (Nat.le_antisymm (Nat.le_of_lt_succ j.isLt) (Nat.not_lt.1 h)) : j = Fin.last n)
+    rw [fget_push_last, fget_fset_ne _ _ (Fin.ne_of_lt i.castSucc_lt_last), fget_push_last]
+
+theorem push_modify {α : Fin n → Type u} {β : Type u} (a : DArray n α) (i : Fin n) (t : α i → α i)
+    (w : β) : (a.modify i t).push w = (a.push w).modify i.castSucc fun x =>
+      cast (Push_of_lt (i := i.castSucc) i.isLt).symm
+        (t (cast (Push_of_lt (i := i.castSucc) i.isLt) x)) := by
+  simp [modify_eq, push_fset, fget_push_castSucc]
+
+theorem fset_push_last {α : Fin n → Type u} {β : Type u} (a : DArray n α) (v : β)
+    (w : Push α β (Fin.last n)) : (a.push v).fset (Fin.last n) w =
+      a.push (cast (Push_of_not_lt (Nat.lt_irrefl n)) w) := by
+  ext j
+  if h : j.val < n then
+    rw [fget_fset_ne _ _ (Fin.ne_of_gt h), fget_push_lt _ _ h, fget_push_lt _ _ h]
+  else
+    cases (Fin.ext (Nat.le_antisymm (Nat.le_of_lt_succ j.isLt) (Nat.not_lt.1 h)) : j = Fin.last n)
+    simp
