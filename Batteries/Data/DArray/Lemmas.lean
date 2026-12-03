@@ -133,3 +133,90 @@ theorem pop_push {α : Fin n → Type u} {β : Type u} (a : DArray n α) (v : β
   heq_of_fget Pop_Push fun i => by
     rw [fget_pop]
     exact (heq_of_eq (fget_push_lt a v (i := i.castSucc) i.isLt)).trans (cast_heq ..)
+
+/-! ### mk -/
+
+theorem mk_inj {α : Fin n → Type u} {f g : (i : Fin n) → α i} : mk f = mk g ↔ f = g := by
+  refine ⟨fun h => funext fun i => ?_, congrArg _⟩
+  rw [← fget_mk f, h, fget_mk]
+
+/-! ### fset and modify -/
+
+theorem fget_fset_eq_dite (a : DArray n α) (i j : Fin n) (v : α i) :
+    (a.fset i v).fget j = if h : i = j then h ▸ v else a.fget j := by
+  simp [DArray.fset, DArray.get]
+
+theorem fget_modify_eq_dite (a : DArray n α) (i j : Fin n) (t : α i → α i) :
+    (a.modify i t).fget j = if h : i = j then h ▸ t (a.fget i) else a.fget j :=
+  fget_fset_eq_dite ..
+
+theorem fset_modify_self (a : DArray n α) (i : Fin n) (t : α i → α i) (v : α i) :
+    (a.modify i t).fset i v = a.fset i v := by
+  simp [modify_eq]
+
+theorem modify_id (a : DArray n α) (i : Fin n) : a.modify i id = a := by
+  simp [modify_eq]
+
+theorem modify_modify (a : DArray n α) (i : Fin n) (s t : α i → α i) :
+    (a.modify i s).modify i t = a.modify i fun x => t (s x) := by
+  simp [modify_eq]
+
+theorem modify_comm (a : DArray n α) (h : i ≠ j) (s : α i → α i) (t : α j → α j) :
+    (a.modify i s).modify j t = (a.modify j t).modify i s := by
+  simp only [modify_eq, fget_fset_ne _ _ h, fget_fset_ne _ _ h.symm]
+  exact fset_comm _ h ..
+
+theorem modify_fset_ne (a : DArray n α) (h : i ≠ j) (v : α i) (t : α j → α j) :
+    (a.fset i v).modify j t = (a.modify j t).fset i v := by
+  simp only [modify_eq, fget_fset_ne _ _ h]
+  exact fset_comm _ h ..
+
+/-! ### push and pop -/
+
+theorem fget_push_castSucc {α : Fin n → Type u} {β : Type u} (a : DArray n α) (v : β) (i : Fin n) :
+    (a.push v).fget i.castSucc = cast (Push_of_lt (i := i.castSucc) i.isLt).symm (a.fget i) :=
+  fget_push_lt a v (i := i.castSucc) i.isLt
+
+theorem Push_Pop {α : Fin (n+1) → Type u} : Push (Pop α) (α (Fin.last n)) = α := by
+  funext i
+  if h : i.val < n then
+    exact Push_of_lt h
+  else
+    cases (Fin.ext (Nat.le_antisymm (Nat.le_of_lt_succ i.isLt) (Nat.not_lt.1 h)) : i = Fin.last n)
+    exact Push_of_not_lt h
+
+theorem push_pop {α : Fin (n+1) → Type u} (a : DArray (n+1) α) :
+    a.pop.push (a.fget (Fin.last n)) ≍ a :=
+  heq_of_fget Push_Pop fun i => by
+    if h : i.val < n then
+      rw [fget_push_lt _ _ h, fget_pop]
+      exact cast_heq ..
+    else
+      cases (Fin.ext (Nat.le_antisymm (Nat.le_of_lt_succ i.isLt) (Nat.not_lt.1 h)) : i = Fin.last n)
+      rw [fget_push_last]
+      exact cast_heq ..
+
+theorem push_inj {α : Fin n → Type u} {β : Type u} {a b : DArray n α} {v w : β} :
+    a.push v = b.push w ↔ a = b ∧ v = w := by
+  refine ⟨fun h => ⟨DArray.ext fun i => ?_, ?_⟩, fun ⟨h, h'⟩ => h ▸ h' ▸ rfl⟩
+  · have := congrArg (fun a => DArray.fget a i.castSucc) h
+    simp only [fget_push_castSucc] at this
+    exact eq_of_heq <| (cast_heq ..).symm.trans <| (heq_of_eq this).trans (cast_heq ..)
+  · have := congrArg (fun a => DArray.fget a (Fin.last n)) h
+    simp only [fget_push_last] at this
+    exact eq_of_heq <| (cast_heq ..).symm.trans <| (heq_of_eq this).trans (cast_heq ..)
+
+@[simp]
+theorem pop_fset_last {α : Fin (n+1) → Type u} (a : DArray (n+1) α) (v : α (Fin.last n)) :
+    (a.fset (Fin.last n) v).pop = a.pop := by
+  ext i
+  rw [fget_pop, fget_pop, fget_fset_ne _ _ (Fin.ne_of_gt i.castSucc_lt_last)]
+
+@[simp]
+theorem pop_fset_castSucc {α : Fin (n+1) → Type u} (a : DArray (n+1) α) (i : Fin n)
+    (v : α i.castSucc) : (a.fset i.castSucc v).pop = a.pop.fset i v := by
+  ext j
+  if h : i = j then
+    cases h; rw [fget_pop, fget_fset, fget_fset]
+  else
+    rw [fget_pop, fget_fset_ne _ _ h, fget_fset_ne _ _ (by simpa [Fin.ext_iff] using h), fget_pop]
