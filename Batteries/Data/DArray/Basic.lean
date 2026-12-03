@@ -171,7 +171,7 @@ def mk (fget : (i : Fin n) → α i) : DArray n α := Quot.mk _ fget
 protected def fget (a : DArray n α) (i : Fin n) : α i :=
   Quot.lift id (fun _ _ h => h.elim) a i
 
-@[simp]
+@[simp, grind =]
 theorem fget_mk {α : Fin n → Type u} (fget : (i : Fin n) → α i) (i : Fin n) :
     (mk fget).fget i = fget i := by rfl
 
