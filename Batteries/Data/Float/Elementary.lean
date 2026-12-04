@@ -13,16 +13,14 @@ public import Batteries.Data.Float.Scale
 
 * `hypot x y`, `sqrt (x * x + y * y)` without undue overflow or underflow, as in IEEE 754-2019
   §9.2 and C. It uses only arithmetic with a logical model.
-* `log1p x = log (1 + x)` and `expm1 x = exp x - 1`, accurate also for small `x`. They are
-  computed from core's `log` and `exp`, which are opaque external functions.
+* `expm1 x = exp x - 1`, accurate also for small `x`. It is computed from core's `exp` and `log`,
+  which are opaque external functions.
 
 ## References
 
 * [IEEE754] *IEEE Standard for Floating-Point Arithmetic*, IEEE Std 754-2019.
 * [Borges2020] C. F. Borges, *Algorithm 1014: An Improved Algorithm for `hypot(x, y)`*, ACM
   Transactions on Mathematical Software 47 (2020), no. 1, Article 9, doi:10.1145/3428446.
-* [Goldberg1991] D. Goldberg, *What Every Computer Scientist Should Know About Floating-Point
-  Arithmetic*, ACM Computing Surveys 23 (1991), no. 1, 5–48.
 * [Higham2002] N. J. Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd ed., SIAM,
   2002.
 -/
@@ -57,16 +55,6 @@ of two first.
     else if a > twoPow 500 then hypotCore (a * twoPow (-600)) (b * twoPow (-600)) * twoPow 600
     else if a < twoPow (-500) then hypotCore (a * twoPow 600) (b * twoPow 600) * twoPow (-600)
     else hypotCore a b
-
-/--
-`log (1 + x)`, accurate also when `x` is small, by Kahan's method [Goldberg1991, Theorem 4]:
-`log (1 + x) = log u * (x / (u - 1))` with `u = fl(1 + x)`, since the rounding error of `u`
-cancels out in the quotient.
--/
-@[expose] public def log1p (x : Float) : Float :=
-  let u := 1 + x
-  if u == 1 || x == inf then x
-  else log u * (x / (u - 1))
 
 /--
 `exp x - 1`, accurate also when `x` is small, by Kahan's method [Higham2002, §1.14.1]:
@@ -106,11 +94,6 @@ two first.
     else if a > twoPow 50 then hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90
     else if a < twoPow (-50) then hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)
     else hypotCore a b
-
-@[inherit_doc Float.log1p, expose] public def log1p (x : Float32) : Float32 :=
-  let u := 1 + x
-  if u == 1 || x == inf then x
-  else log u * (x / (u - 1))
 
 @[inherit_doc Float.expm1, expose] public def expm1 (x : Float32) : Float32 :=
   let u := exp x
