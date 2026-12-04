@@ -124,6 +124,50 @@ theorem erase_eq_self_iff_forall_bne [BEq α] (a : α) (xs : List α) :
     xs.erase a = xs ↔ ∀ (x : α), x ∈ xs → ¬x == a := by
   rw [erase_eq_eraseP', eraseP_eq_self_iff]
 
+/-! ### removeAll -/
+
+theorem removeAll_notin {α} [DecidableEq α] (xs ys : List α) {y : α} (hy : y ∈ ys) :
+   y ∉ List.removeAll xs ys := by
+     simp [List.removeAll]
+     intro h
+     exact hy
+
+theorem removeAll_cons_notin {α} [DecidableEq α] (xs ys : List α) (y : α) :
+   y ∉ List.removeAll xs (y :: ys) := by
+  induction xs
+  case nil =>
+    simp [List.removeAll]
+  case cons x xs ih =>
+    simp [List.removeAll]
+
+theorem removeAll_cons_notin_rest {α} [DecidableEq α] (xs ys : List α) (y : α) :
+  ∀ y' ∈ ys, y' ∉ List.removeAll xs (y :: ys) := by
+    simp [List.removeAll]
+    intro y' hy'ys hy'xs hy'y
+    exact hy'ys
+
+/-! ### eraseDupsBy, eraseDups -/
+
+theorem eraseDupsBy_sublist {r : α → α → Bool} : ∀ {l : List α}, l.eraseDupsBy r <+ l
+  | [] => .slnil
+  | a :: l => by
+    rw [eraseDupsBy_cons]
+    exact (eraseDupsBy_sublist.trans filter_sublist).cons_cons a
+termination_by l => l.length
+decreasing_by exact Nat.lt_succ_of_le (length_filter_le ..)
+
+theorem eraseDups_sublist [BEq α] {l : List α} : l.eraseDups <+ l :=
+  eraseDupsBy_sublist
+
+theorem nodup_eraseDups [BEq α] [LawfulBEq α] : ∀ {l : List α}, l.eraseDups.Nodup
+  | [] => nodup_nil
+  | a :: l => by
+    rw [eraseDups_cons]
+    refine nodup_cons.2 ⟨fun h => ?_, nodup_eraseDups⟩
+    simp [mem_eraseDups] at h
+termination_by l => l.length
+decreasing_by exact Nat.lt_succ_of_le (length_filter_le ..)
+
 /-! ### replaceF -/
 
 theorem replaceF_nil : [].replaceF p = [] := rfl

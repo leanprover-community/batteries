@@ -28,6 +28,11 @@ theorem toArray_injective : ∀ {v w : Vector α n}, v.toArray = w.toArray → v
 @[simp] theorem uget_mk (a : Array α) (h : a.size = n) (i) (hi : i.toNat < n) :
     (Vector.mk a h).uget i hi = a.uget i (by simp [h, hi]) := rfl
 
+/-! ### back lemmas -/
+
+@[simp] theorem back_push {xs : Vector α n} {x : α} : (xs.push x).back = x := by
+  simp [back_eq_getElem]
+
 /-! ### tail lemmas -/
 
 theorem tail_eq_of_zero {v : Vector α 0} : v.tail = #v[] := Vector.eq_empty
