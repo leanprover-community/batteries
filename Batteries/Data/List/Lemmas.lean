@@ -5,15 +5,23 @@ Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, M
 -/
 module
 
-public import Batteries.Control.ForInStep.Lemmas
 public import Batteries.Data.List.Basic
+public import Batteries.Control.ForInStep.Basic
+import Batteries.Control.ForInStep.Lemmas
+meta import Batteries.Tactic.Alias
 
-@[expose] public section
+public section
 
 namespace List
 
 instance instNeZeroNatLengthCons {a : α} {l : List α} : NeZero (a :: l).length :=
   ⟨Nat.succ_ne_zero _⟩
+
+/-! ### isEmpty -/
+
+@[simp] theorem isEmpty_append {xs ys : List α} :
+    (xs ++ ys).isEmpty = (xs.isEmpty && ys.isEmpty) := by
+  cases xs <;> simp
 
 /-! ### count -/
 
@@ -26,6 +34,12 @@ theorem count_getElem_take_lt_count [BEq α] [EquivBEq α] {xs : List α}
   Nat.lt_of_succ_le (Nat.le_trans (Nat.le_of_eq count_getElem_take_succ.symm) <|
     (take_sublist _ _).count_le _)
 
+/-! ### any -/
+
+theorem any_congr_mem {xs : List α} {p q : α → Bool} (h : ∀ a ∈ xs, p a = q a) :
+    xs.any p = xs.any q := by
+  induction xs with grind
+
 /-! ### zip -/
 
 attribute [grind =] zip_nil_left zip_nil_right zip_cons_cons
@@ -34,11 +48,16 @@ attribute [grind =] zip_nil_left zip_nil_right zip_cons_cons
 
 attribute [grind =] zipIdx_nil zipIdx_cons
 
-/-! ### toArray-/
-
-@[deprecated List.getElem_toArray (since := "2025-09-11")]
-theorem getElem_mk {xs : List α} {i : Nat} (h : i < xs.length) :
-    (Array.mk xs)[i] = xs[i] := List.getElem_toArray h
+theorem find?_zipIdx {xs : List α} {p : α → Bool} {k : Nat} :
+    (xs.zipIdx k).find? (fun ⟨x, _⟩ => p x) =
+      (xs.findIdx? p).bind fun i => xs[i]?.map (·, i + k) := by
+  induction xs generalizing k with
+  | nil => rfl
+  | cons a xs ih =>
+    simp only [zipIdx_cons, find?_cons, findIdx?_cons, ih]
+    cases p a
+    · cases xs.findIdx? p <;> simp [Nat.add_assoc, Nat.add_comm 1]
+    · simp
 
 /-! ### next? -/
 
@@ -70,8 +89,6 @@ theorem modify_eq_set_getElem? (f : α → α) :
   | n+1, b :: l =>
     (congrArg (cons _) (modify_eq_set_getElem? ..)).trans <| by cases h : l[n]? <;> simp [h]
 
-@[deprecated (since := "2025-02-15")] alias modify_eq_set_get? := modify_eq_set_getElem?
-
 theorem modify_eq_set_get (f : α → α) {n} {l : List α} (h) :
     l.modify n f = l.set n (f (l.get ⟨n, h⟩)) := by
   rw [modify_eq_set_getElem?, getElem?_eq_getElem h]; rfl
@@ -83,13 +100,9 @@ theorem getElem?_set_of_lt (a : α) {m n} (l : List α) (h : n < length l) :
     (set l m a)[n]? = if m = n then some a else l[n]? := by
   simp [getElem?_set', getElem?_eq_getElem h]
 
-@[deprecated (since := "2025-02-15")] alias get?_set_of_lt := getElem?_set_of_lt
-
 theorem getElem?_set_of_lt' (a : α) {m n} (l : List α) (h : m < length l) :
     (set l m a)[n]? = if m = n then some a else l[n]? := by
   simp [getElem?_set]; split <;> subst_vars <;> simp [*]
-
-@[deprecated (since := "2025-02-15")] alias get?_set_of_lt' := getElem?_set_of_lt'
 
 /-! ### tail -/
 
@@ -111,13 +124,49 @@ theorem erase_eq_self_iff_forall_bne [BEq α] (a : α) (xs : List α) :
     xs.erase a = xs ↔ ∀ (x : α), x ∈ xs → ¬x == a := by
   rw [erase_eq_eraseP', eraseP_eq_self_iff]
 
-/-! ### findIdx? -/
+/-! ### removeAll -/
 
-@[deprecated findIdx_eq_getD_findIdx? (since := "2025-11-06")]
-theorem findIdx_eq_findIdx? (p : α → Bool) (l : List α) :
-    l.findIdx p = (match l.findIdx? p with | some i => i | none => l.length) := by
-  rw [findIdx_eq_getD_findIdx?]
-  cases findIdx? p l <;> rfl
+theorem removeAll_notin {α} [DecidableEq α] (xs ys : List α) {y : α} (hy : y ∈ ys) :
+   y ∉ List.removeAll xs ys := by
+     simp [List.removeAll]
+     intro h
+     exact hy
+
+theorem removeAll_cons_notin {α} [DecidableEq α] (xs ys : List α) (y : α) :
+   y ∉ List.removeAll xs (y :: ys) := by
+  induction xs
+  case nil =>
+    simp [List.removeAll]
+  case cons x xs ih =>
+    simp [List.removeAll]
+
+theorem removeAll_cons_notin_rest {α} [DecidableEq α] (xs ys : List α) (y : α) :
+  ∀ y' ∈ ys, y' ∉ List.removeAll xs (y :: ys) := by
+    simp [List.removeAll]
+    intro y' hy'ys hy'xs hy'y
+    exact hy'ys
+
+/-! ### eraseDupsBy, eraseDups -/
+
+theorem eraseDupsBy_sublist {r : α → α → Bool} : ∀ {l : List α}, l.eraseDupsBy r <+ l
+  | [] => .slnil
+  | a :: l => by
+    rw [eraseDupsBy_cons]
+    exact (eraseDupsBy_sublist.trans filter_sublist).cons_cons a
+termination_by l => l.length
+decreasing_by exact Nat.lt_succ_of_le (length_filter_le ..)
+
+theorem eraseDups_sublist [BEq α] {l : List α} : l.eraseDups <+ l :=
+  eraseDupsBy_sublist
+
+theorem nodup_eraseDups [BEq α] [LawfulBEq α] : ∀ {l : List α}, l.eraseDups.Nodup
+  | [] => nodup_nil
+  | a :: l => by
+    rw [eraseDups_cons]
+    refine nodup_cons.2 ⟨fun h => ?_, nodup_eraseDups⟩
+    simp [mem_eraseDups] at h
+termination_by l => l.length
+decreasing_by exact Nat.lt_succ_of_le (length_filter_le ..)
 
 /-! ### replaceF -/
 
@@ -269,6 +318,57 @@ theorem forIn_eq_bindList [Monad m] [LawfulMonad m]
   induction l generalizing init <;> simp [*]
   congr; ext (b | b) <;> simp
 
+theorem mapM_eq_ok_iff_forall₂ {f : α → Except ε β} {l : List α} {bs : List β} :
+    l.mapM f = .ok bs ↔ Forall₂ (fun a b => f a = .ok b) l bs := by
+  induction l generalizing bs <;> simp [pure, Except.pure, bind, Except.bind] <;> grind [Forall₂]
+
+theorem exists_mapM_eq_ok_iff {f : α → Except ε β} {l : List α} :
+    (∃ bs, l.mapM f = .ok bs) ↔ ∀ a ∈ l, ∃ b, f a = .ok b := by
+  induction l <;> simp [pure, Except.pure, bind, Except.bind] <;> grind
+
+/-- `mapM f` fails with `e` iff some element `a` fails with `e` and every element before it
+succeeds; `a` is the first failing element, since `mapM` stops at the first error. -/
+theorem mapM_eq_error_iff {f : α → Except ε β} {l : List α} {e : ε} :
+    l.mapM f = .error e ↔
+      ∃ l₁ a l₂, l = l₁ ++ a :: l₂ ∧ (∀ x ∈ l₁, ∃ b, f x = .ok b) ∧ f a = .error e := by
+  induction l with
+  | nil => simp [pure, Except.pure]
+  | cons a l ih =>
+    cases ha : f a <;> cases hl : l.mapM f <;>
+      simp [ha, hl, bind, Except.bind, pure, Except.pure, cons_eq_append_iff, exists_or,
+        or_and_right, and_assoc] at ih ⊢ <;>
+      grind [mem_cons_self]
+
+theorem mapM_eq_some_iff_forall₂ {f : α → Option β} {l : List α} {bs : List β} :
+    l.mapM f = some bs ↔ Forall₂ (fun a b => f a = some b) l bs := by
+  induction l generalizing bs <;> simp [Option.bind_eq_some_iff] <;> grind [Forall₂]
+
+theorem exists_mapM_eq_some_iff {f : α → Option β} {l : List α} :
+    (∃ bs, l.mapM f = some bs) ↔ ∀ a ∈ l, ∃ b, f a = some b := by
+  induction l <;> simp [Option.bind_eq_some_iff] <;> grind
+
+@[simp] theorem isSome_mapM {f : α → Option β} {l : List α} :
+    (l.mapM f).isSome ↔ ∀ a ∈ l, (f a).isSome := by
+  simp [Option.isSome_iff_exists, exists_mapM_eq_some_iff]
+
+@[simp] theorem mapM_eq_none_iff {f : α → Option β} {l : List α} :
+    l.mapM f = none ↔ ∃ a ∈ l, f a = none := by
+  rw [← Option.not_isSome_iff_eq_none, isSome_mapM]; simp
+
+theorem allSome_eq_some_iff_forall₂ {l : List (Option α)} {as : List α} :
+    l.allSome = some as ↔ Forall₂ (fun o a => o = some a) l as :=
+  mapM_eq_some_iff_forall₂
+
+theorem exists_allSome_eq_some_iff {l : List (Option α)} :
+    (∃ as, l.allSome = some as) ↔ ∀ o ∈ l, ∃ a, o = some a :=
+  exists_mapM_eq_some_iff
+
+@[simp] theorem isSome_allSome {l : List (Option α)} : l.allSome.isSome ↔ ∀ o ∈ l, o.isSome :=
+  isSome_mapM
+
+@[simp] theorem allSome_eq_none_iff {l : List (Option α)} : l.allSome = none ↔ none ∈ l := by
+  simp [allSome, mapM_eq_none_iff]
+
 /-! ### diff -/
 
 section Diff
@@ -371,38 +471,26 @@ attribute [simp, grind ←] Pairwise.nil
 
 /-! ### IsChain -/
 
-@[deprecated (since := "2025-09-19")]
-alias chain_cons := isChain_cons_cons
-
 theorem rel_of_isChain_cons_cons (p : IsChain R (a :: b :: l)) : R a b :=
   (isChain_cons_cons.1 p).1
 
 alias IsChain.rel := rel_of_isChain_cons_cons
 
-@[deprecated (since := "2025-09-19")]
-alias rel_of_chain_cons := rel_of_isChain_cons_cons
-
 theorem isChain_of_isChain_cons (p : IsChain R (b :: l)) : IsChain R l := by grind [cases List]
 
 alias IsChain.of_cons := isChain_of_isChain_cons
 
-@[deprecated IsChain.of_cons (since := "2026-02-10")]
+@[deprecated IsChain.of_cons +typeChanged (since := "2026-02-10")]
 theorem isChain_cons_of_isChain_cons_cons : IsChain R (a :: b :: l) →
     IsChain R (b :: l) := IsChain.of_cons
 
-@[deprecated (since := "2025-09-19")]
-alias chain_of_chain_cons := isChain_cons_of_isChain_cons_cons
-
-@[deprecated IsChain.of_cons (since := "2026-02-10")]
+@[deprecated IsChain.of_cons +typeChanged (since := "2026-02-10")]
 theorem isChain_of_isChain_cons_cons : IsChain R (a :: b :: l) →
     IsChain R l := IsChain.of_cons ∘ IsChain.of_cons
 
 @[grind =>]
 theorem IsChain.imp (H : ∀ ⦃a b : α⦄, R a b → S a b)
     (p : IsChain R l) : IsChain S l := by induction p with grind
-
-@[deprecated (since := "2025-09-19")]
-alias Chain.imp := IsChain.imp
 
 theorem IsChain.cons_of_imp (h : ∀ c, R a c → R b c) :
     IsChain R (a :: l) → IsChain R (b :: l) := by grind [cases List]
@@ -413,12 +501,6 @@ alias IsChain.cons_of_imp_of_cons := IsChain.cons_of_imp
 theorem IsChain.cons_of_imp_of_imp (HRS : ∀ ⦃a b : α⦄, R a b → S a b)
     (Hab : ∀ ⦃c⦄, R a c → S b c) (h : IsChain R (a :: l)) : IsChain S (b :: l) := by
   grind [cases List]
-
-@[deprecated (since := "2025-09-19")]
-alias Chain.imp' := IsChain.cons_of_imp_of_imp
-
-@[deprecated (since := "2025-09-19")]
-protected alias Pairwise.chain := Pairwise.isChain
 
 theorem isChain_iff_pairwise [Trans R R R] : IsChain R l ↔ Pairwise R l := by
   induction l with | nil => grind | cons a l IH => cases l with | nil => grind | cons b l =>
@@ -445,17 +527,17 @@ theorem isChain_range' (s : Nat) : ∀ n step : Nat,
   | 1, _ => .singleton _
   | n + 2, step => (isChain_range' (s + step) (n + 1) step).cons_cons rfl
 
-@[deprecated isChain_range' (since := "2025-09-19")]
-theorem chain_succ_range' (s n step : Nat) :
-    IsChain (fun a b => b = a + step) (s :: range' (s + step) n step) := isChain_range'  _ (n + 1) _
-
 theorem isChain_lt_range' (s n : Nat) (h : 0 < step) :
     IsChain (· < ·) (range' s n step) :=
   (isChain_range' s n step).imp fun | _, _, rfl => Nat.lt_add_of_pos_right h
 
-@[deprecated isChain_lt_range' (since := "2025-09-19")]
-theorem chain_lt_range' (s n : Nat) (h : 0 < step) :
-    IsChain (· < ·) (s :: range' (s + step) n step) := isChain_lt_range' _ (n + 1) h
+theorem filterMap_range_getElem? {xs : List α} :
+    (range xs.length).filterMap (xs[·]?) = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [length_cons, range_succ_eq_map, filterMap_cons, filterMap_map]
+    simpa [Function.comp_def] using ih
 
 /-! ### foldrIdx -/
 
@@ -739,9 +821,6 @@ theorem findIdxNth_eq_findIdxNth_of_ge_countP_ge_countP {xs : List α} (hn : xs.
 @[grind =] theorem idxOf_eq_getD_idxOf? [BEq α] (a : α) (l : List α) :
     l.idxOf a = (l.idxOf? a).getD l.length := by
   simp [idxOf, idxOf?, findIdx_eq_getD_findIdx?]
-
-@[deprecated (since := "2025-11-06")]
-alias idxOf_eq_idxOf? := idxOf_eq_getD_idxOf?
 
 /-! ### idxsOf -/
 
