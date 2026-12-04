@@ -12,7 +12,8 @@ public section
 namespace Fin
 
 /-- `min n m` as an element of `Fin (m + 1)` -/
-@[expose] def clamp (n m : Nat) : Fin (m + 1) := ⟨min n m, Nat.lt_succ_of_le (Nat.min_le_right ..)⟩
+@[expose, inline, implicit_reducible] def clamp (n m : Nat) : Fin (m + 1) :=
+  ⟨min n m, Nat.lt_succ_of_le (Nat.min_le_right ..)⟩
 
 /-- Heterogeneous monadic fold over `Fin n` from right to left:
 ```
@@ -142,4 +143,4 @@ Compute the element of `Fin (m * n)` with quotient `i : Fin m` and remainder `j 
 when divided by `n`.
 -/
 @[expose] def mkDivMod (i : Fin m) (j : Fin n) : Fin (m * n) :=
-  ⟨n * i + j, Nat.mul_add_lt_mul_of_lt_of_lt i.is_lt j.is_lt⟩
+  ⟨i.val.mkDivMod j, Nat.mkDivMod_lt_mul_of_lt i.is_lt j⟩

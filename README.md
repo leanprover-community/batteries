@@ -51,6 +51,27 @@ documentation][mathlib4 docs].
 
 [mathlib4 docs]: https://leanprover-community.github.io/mathlib4_docs/Batteries.html
 
+# Batteries Cell Network (Experimental)
+
+The Batteries Cell Network consists of independent repositories that can be safely imported along with Batteries.
+These repositories are supported by Batteries maintainers to make sure that they are up to date and compatible with each other.
+
+Current cells include:
+
+* [leanprover-community/batteries-cell-template](https://github.com/leanprover-community/batteries-cell-template):
+  A template for creating new cells.
+
+* [leanprover-community/batteries-recycling](https://github.com/leanprover-community/batteries-recycling):
+  Storage for obsolescent modules from Batteries.
+
+* [fgdorais/batteries-kmp](https://github.com/fgdorais/batteries-kmp):
+  General purpose implementation of the Knuth-Morris-Pratt (KMP) matching algorithm.
+
+* [fgdorais/batteries-finite-streams](https://github.com/fgdorais/batteries-finite-streams):
+  Finite streams, stream combinators and stream iterators.
+
+The Batteries Cell Network is not yet open to external contributions.
+
 # Contributing
 
 The first step to contribute is to create a fork of Batteries.
@@ -107,6 +128,17 @@ CI runs only on the adaptation PR, after your changes are merged into the branch
 Changes to the Batteries PR will be integrated automatically, and merged adaptation commits are kept.
 If the branch conflicts with Mathlib `master`, merge `master` in your PR and resolve the conflicts there.
 
+The bot updates the adaptation branch only after Batteries CI succeeds on a new commit of the PR.
+If Mathlib CI failed for a reason outside the PR, for example because Mathlib `master` did not yet use the Lean toolchain of Batteries, the bot does not test the PR again when that reason goes away.
+To test the PR again, add the `test-mathlib` label to the Batteries PR.
+The bot then merges Mathlib `master` into `batteries-pr-testing-N` and pushes a commit, and Mathlib CI tests the adaptation PR again.
+The bot tests the PR head only if Batteries CI succeeded on it. Otherwise, the bot does not start a new test and comments on the PR with the reason.
+The bot removes the label when it finishes.
+
+Only users with the triage role or a higher role can add labels.
+The PR author can instead push an empty commit to the Batteries PR with `git commit --allow-empty`.
+After Batteries CI succeeds on that commit, the bot tests the PR again.
+
 Once the Batteries PR is merged, the Batteries requirement is repointed to the main branch and the adaptation PR is marked ready for review.
 The bot then comments on both PRs and mentions the Batteries maintainer who merged the Batteries PR.
 It can then be merged using the regular Mathlib process. You may need to ping a Mathlib maintainer to review the PR.
@@ -114,7 +146,7 @@ If the Batteries PR is closed without being merged, or the adaptation PR changes
 In the second case, the bot comments on both PRs that no adaptations were pushed.
 
 If the bot fails to update the branch or the adaptation PR after a rejected push or an API error, a Batteries maintainer can rerun all jobs of the Test Mathlib workflow.
-After a merge or a close, the bot posts a comment on the Batteries PR when the update fails.
+After a merge, a close or a `test-mathlib` label, the bot posts a comment on the Batteries PR when the update fails.
 If a closed Batteries PR is reopened, a Mathlib maintainer must reopen its adaptation PR before the next Batteries CI run.
 
 Please ask questions to Batteries maintainers if you run into issues with this process.
