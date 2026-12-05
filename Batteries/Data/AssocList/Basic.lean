@@ -129,6 +129,18 @@ def toListTR (as : AssocList α β) : List (α × β) :=
 /-- Returns true if every entry in the list satisfies `p`. -/
 def All (p : α → β → Prop) (l : AssocList α β) : Prop := ∀ a ∈ l.toList, p a.1 a.2
 
+theorem All.iff_forall_mem {p : α → β → Prop} {l : AssocList α β} :
+    All p l ↔ ∀ a ∈ l.toList, p a.1 a.2 := .rfl
+
+@[simp] theorem All.nil (p : α → β → Prop) : All p (nil : AssocList α β) := nofun
+
+@[simp] theorem All.cons_iff {p : α → β → Prop} : All p (cons a b t) ↔ p a b ∧ All p t := by
+  simp [All]
+
+theorem all_eq_true_iff {p : α → β → Bool} {l : AssocList α β} :
+    all p l = true ↔ All (fun a b => p a b) l := by
+  induction l <;> simp_all [all]
+
 /-- `O(n)`. Returns true if there is an element in the list whose key is equal to `a`. -/
 @[expose, inline]
 def contains [BEq α] (a : α) (l : AssocList α β) : Bool := any (fun k _ => k == a) l
@@ -179,6 +191,15 @@ instance [Monad m] : ForIn m (AssocList α β) (α × β) where
 def pop? : AssocList α β → Option ((α × β) × AssocList α β)
   | nil => none
   | cons a b l => some ((a, b), l)
+
+@[simp, grind =] theorem pop?_nil : (nil : AssocList α β).pop? = none := by
+  simp [pop?]
+
+@[simp, grind =] theorem pop?_cons : (cons a b t).pop? = some ((a, b), t) := by
+  simp [pop?]
+
+@[simp] theorem pop?_eq_none_iff {l : AssocList α β} : l.pop? = none ↔ l = nil := by
+  cases l <;> simp
 
 instance : Std.ToStream (AssocList α β) (AssocList α β) := ⟨fun x => x⟩
 instance : Std.Stream (AssocList α β) (α × β) := ⟨pop?⟩
