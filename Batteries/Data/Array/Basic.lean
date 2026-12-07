@@ -38,7 +38,7 @@ protected def rangeMinWith [ord : Ord α]
   xs.foldl (init := d) (start := start) (stop := stop) fun min x =>
     if compare x min |>.isLT then x else min
 
-@[expose, inherit_doc Array.rangeMinWith, deprecated Array.rangeMinWith (since := "2026-01-08")]
+@[inherit_doc Array.rangeMinWith, deprecated Array.rangeMinWith (since := "2026-01-08")]
 protected def minWith := @Array.rangeMinWith
 
 /--
@@ -54,7 +54,7 @@ protected def rangeMinD [ord : Ord α]
   else
     d
 
-@[expose, inherit_doc Array.rangeMinD, deprecated Array.rangeMinD (since := "2026-01-08")]
+@[inherit_doc Array.rangeMinD, deprecated Array.rangeMinD (since := "2026-01-08")]
 protected def minD := @Array.rangeMinD
 
 /--
@@ -80,7 +80,7 @@ protected def rangeMinI [ord : Ord α] [Inhabited α]
     (xs : Array α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinD default start stop
 
-@[expose, inherit_doc Array.rangeMinI, deprecated Array.rangeMinI (since := "2026-01-08")]
+@[inherit_doc Array.rangeMinI, deprecated Array.rangeMinI (since := "2026-01-08")]
 protected def minI := @Array.rangeMinI
 
 /--
@@ -93,7 +93,7 @@ protected def rangeMaxWith [ord : Ord α]
     (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinWith (ord := ord.opposite) d start stop
 
-@[expose, inherit_doc Array.rangeMaxWith, deprecated Array.rangeMaxWith (since := "2026-01-08")]
+@[inherit_doc Array.rangeMaxWith, deprecated Array.rangeMaxWith (since := "2026-01-08")]
 protected def maxWith := @Array.rangeMaxWith
 
 /--
@@ -106,7 +106,7 @@ protected def rangeMaxD [ord : Ord α]
     (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinD (ord := ord.opposite) d start stop
 
-@[expose, inherit_doc Array.rangeMaxD, deprecated Array.rangeMaxD (since := "2026-01-08")]
+@[inherit_doc Array.rangeMaxD, deprecated Array.rangeMaxD (since := "2026-01-08")]
 protected def maxD := @Array.rangeMaxD
 
 /--
@@ -129,7 +129,7 @@ protected def rangeMaxI [ord : Ord α] [Inhabited α]
     (xs : Array α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinI (ord := ord.opposite) start stop
 
-@[expose, inherit_doc Array.rangeMaxI, deprecated Array.rangeMaxI (since := "2026-01-08")]
+@[inherit_doc Array.rangeMaxI, deprecated Array.rangeMaxI (since := "2026-01-08")]
 protected def maxI := @Array.rangeMaxI
 
 @[deprecated set (since := "2026-02-02")]
@@ -410,7 +410,7 @@ Check whether a subarray contains a given element.
 -/
 @[expose, inline]
 def contains [BEq α] (as : Subarray α) (a : α) : Bool :=
-  as.any (· == a)
+  as.any (a == ·)
 
 /--
 Remove the first element of a subarray. Returns the element and the remaining
