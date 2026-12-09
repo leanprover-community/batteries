@@ -72,7 +72,7 @@ does the result.
 def mergeUnsortedDedup [eq : BEq α] (xs ys : Array α) : Array α :=
   -- Ideally we would check whether `xs` or `ys` have spare capacity, to prevent
   -- copying if possible. But Lean arrays don't expose their capacity.
-  if xs.size < ys.size then go xs ys else go ys xs
+  if xs.size < ys.size then go ys xs else go xs ys
 where
   /-- Auxiliary definition for `mergeUnsortedDedup`. -/
   @[inline] go (xs ys : Array α) :=
