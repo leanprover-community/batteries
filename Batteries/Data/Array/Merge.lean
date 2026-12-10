@@ -102,7 +102,7 @@ where
 `O(|xs|)`. Deduplicate a sorted array. The array must be sorted with to an order which agrees with
 `==`, i.e. whenever `x == y` then `compare x y == .eq`.
 -/
-def dedupSorted [eq : BEq α] (xs ys : Array α) : Array α :=
+def dedupSorted [eq : BEq α] (xs : Array α) : Array α :=
   xs.mergeAdjacentDups (eq := eq) fun x _ => x
 
 /-- `O(|xs| log |xs|)`. Sort and deduplicate an array. -/
