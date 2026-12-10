@@ -102,7 +102,7 @@ where
 `O(|xs|)`. Deduplicate a sorted array. The array must be sorted with to an order which agrees with
 `==`, i.e. whenever `x == y` then `compare x y == .eq`.
 -/
-def dedupSorted [eq : BEq α] (xs : Array α) : Array α :=
+def dedupSorted [eq : BEq α] (xs ys : Array α) : Array α :=
   xs.mergeAdjacentDups (eq := eq) fun x _ => x
 
 /-- `O(|xs| log |xs|)`. Sort and deduplicate an array. -/
@@ -127,11 +127,12 @@ private theorem merge_go_toList (lt : α → α → Bool) (xs ys : Array α) (ac
   induction acc, i, j using merge.go.induct (lt := lt) (xs := xs) (ys := ys) with
   | case1 acc i j hix =>
     have hidrop : xs.toList.drop i = [] := List.drop_of_length_le (Array.length_toList ▸ hix)
-    rw [merge.go.eq_def, dite_eq_left hix, Array.toList_append, hcopy ys j hj, hidrop, List.nil_merge]
+    rw [merge.go.eq_def, dite_eq_left hix, Array.toList_append, hcopy ys j hj, hidrop,
+      List.nil_merge]
   | case2 acc i j hix hjy =>
     have hjdrop : ys.toList.drop j = [] := List.drop_of_length_le (Array.length_toList ▸ hjy)
-    rw [merge.go.eq_def, dite_eq_right hix, dite_eq_left hjy, Array.toList_append, hcopy xs i hi, hjdrop,
-      List.merge_right]
+    rw [merge.go.eq_def, dite_eq_right hix, dite_eq_left hjy, Array.toList_append, hcopy xs i hi,
+      hjdrop, List.merge_right]
   | case3 acc i j hix hjy x y hlt ih =>
     have hxi : xs.toList.drop i = xs[i] :: xs.toList.drop (i + 1) := by
       rw [List.drop_eq_getElem_cons (Array.length_toList ▸ Nat.lt_of_not_ge hix),
@@ -139,8 +140,8 @@ private theorem merge_go_toList (lt : α → α → Bool) (xs ys : Array α) (ac
     have hyj : ys.toList.drop j = ys[j] :: ys.toList.drop (j + 1) := by
       rw [List.drop_eq_getElem_cons (Array.length_toList ▸ Nat.lt_of_not_ge hjy),
         Array.getElem_toList]
-    rw [merge.go.eq_def, dite_eq_right hix, dite_eq_right hjy, ite_eq_left hlt, ih (by omega) hj, hxi, hyj,
-      List.cons_merge_cons_pos lt _ _ hlt, Array.toList_push, List.append_assoc,
+    rw [merge.go.eq_def, dite_eq_right hix, dite_eq_right hjy, ite_eq_left hlt, ih (by omega) hj,
+      hxi, hyj, List.cons_merge_cons_pos lt _ _ hlt, Array.toList_push, List.append_assoc,
       List.singleton_append]
   | case4 acc i j hix hjy x y hlt ih =>
     have hxi : xs.toList.drop i = xs[i] :: xs.toList.drop (i + 1) := by
@@ -149,8 +150,8 @@ private theorem merge_go_toList (lt : α → α → Bool) (xs ys : Array α) (ac
     have hyj : ys.toList.drop j = ys[j] :: ys.toList.drop (j + 1) := by
       rw [List.drop_eq_getElem_cons (Array.length_toList ▸ Nat.lt_of_not_ge hjy),
         Array.getElem_toList]
-    rw [merge.go.eq_def, dite_eq_right hix, dite_eq_right hjy, ite_eq_right hlt, ih hi (by omega), hxi, hyj,
-      List.cons_merge_cons_neg lt _ _ hlt, Array.toList_push, List.append_assoc,
+    rw [merge.go.eq_def, dite_eq_right hix, dite_eq_right hjy, ite_eq_right hlt, ih hi (by omega),
+      hxi, hyj, List.cons_merge_cons_neg lt _ _ hlt, Array.toList_push, List.append_assoc,
       List.singleton_append]
 
 /-- `merge` on arrays is `List.merge` on the underlying lists. -/
