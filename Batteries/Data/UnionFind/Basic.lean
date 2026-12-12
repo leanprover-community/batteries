@@ -246,7 +246,7 @@ theorem le_rank_root {self : UnionFind} {x : Nat} : self.rank x ≤ self.rank (s
     have := Nat.sub_lt_sub_left (self.lt_rankMax x) (self.rank_lt h)
     rw [← rootD_parent]
     exact Nat.le_trans (Nat.le_of_lt (self.rank_lt h)) le_rank_root
-termination_by m.rankMax - m.rank x
+termination_by self.rankMax - self.rank x
 
 theorem lt_rank_root {self : UnionFind} {x : Nat} :
     self.rank x < self.rank (self.rootD x) ↔ self.parent x ≠ x := by
