@@ -321,8 +321,8 @@ theorem log2_mul_two_pow (m d : Nat) (hm : m ≠ 0) : (m * 2 ^ d).log2 = m.log2 
     simp_all [Nat.log2_two_mul, Nat.pow_succ', Nat.mul_assoc, Nat.mul_eq_zero, Nat.add_assoc]
 
 theorem le_sqrt {m n : Nat} : m ≤ n.sqrt ↔ m * m ≤ n :=
-  ⟨fun h ↦ Nat.le_trans (mul_self_le_mul_self h) (sqrt_le n),
-    fun h ↦ le_of_lt_succ <| Nat.mul_self_lt_mul_self_iff.mp <|
+  ⟨fun h => Nat.le_trans (mul_self_le_mul_self h) (sqrt_le n),
+    fun h => le_of_lt_succ <| Nat.mul_self_lt_mul_self_iff.mp <|
       Nat.lt_of_le_of_lt h (lt_succ_sqrt n)⟩
 
 theorem sqrt_lt {m n : Nat} : m.sqrt < n ↔ m < n * n := by
