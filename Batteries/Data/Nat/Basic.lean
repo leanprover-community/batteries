@@ -32,6 +32,11 @@ def strongRecMeasure (f : α → Nat) {motive : α → Sort _}
   ind x fun y _ => strongRecMeasure f ind y
 termination_by f x
 
+theorem strongRecMeasure_eq (f : α → Nat) {motive : α → Sort _}
+    (ind : ∀ x, (∀ y, f y < f x → motive y) → motive x) (x : α) :
+    strongRecMeasure f ind x = ind x fun y _ => strongRecMeasure f ind y := by
+  rw [strongRecMeasure]
+
 /--
   Simple diagonal recursor for `Nat`
 -/
