@@ -315,31 +315,27 @@ theorem add_mul_lt_mul_of_lt_of_lt {m n x y : Nat} (hx : x < m) (hy : y < n) :
 
 /-! ### log2 and sqrt -/
 
-/-- Multiplying by `2 ^ d` adds `d` to `log2`. -/
 theorem log2_mul_two_pow (m d : Nat) (hm : m ≠ 0) : (m * 2 ^ d).log2 = m.log2 + d := by
-  have h0 : m * 2 ^ d ≠ 0 := Nat.mul_ne_zero hm (Nat.ne_of_gt (Nat.two_pow_pos d))
-  apply Nat.le_antisymm
-  · apply Nat.le_of_lt_succ
-    rw [Nat.log2_lt h0, Nat.succ_eq_add_one, Nat.add_right_comm, Nat.pow_add]
-    exact Nat.mul_lt_mul_of_pos_right Nat.lt_log2_self (Nat.two_pow_pos d)
-  · rw [Nat.le_log2 h0, Nat.pow_add]
-    exact Nat.mul_le_mul_right _ (Nat.log2_self_le hm)
+  rw [Nat.mul_comm]
+  induction d <;>
+    simp_all [Nat.log2_two_mul, Nat.pow_succ', Nat.mul_assoc, Nat.mul_eq_zero, Nat.add_assoc]
 
-/-- `m ≤ sqrt n` exactly when `m * m ≤ n`. -/
-theorem le_sqrt {m n : Nat} : m ≤ n.sqrt ↔ m * m ≤ n := by
-  constructor
-  · intro h; exact Nat.le_trans (Nat.mul_le_mul h h) (Nat.sqrt_le n)
-  · intro h
-    apply Nat.le_of_not_lt
-    intro hlt
-    have := Nat.lt_succ_sqrt n
-    have : n.sqrt.succ * n.sqrt.succ ≤ m * m := Nat.mul_le_mul hlt hlt
-    lia
+theorem le_sqrt {m n : Nat} : m ≤ n.sqrt ↔ m * m ≤ n :=
+  ⟨fun h ↦ Nat.le_trans (mul_self_le_mul_self h) (sqrt_le n),
+    fun h ↦ le_of_lt_succ <| Nat.mul_self_lt_mul_self_iff.mp <|
+      Nat.lt_of_le_of_lt h (lt_succ_sqrt n)⟩
 
-/-- `log2 (sqrt n)` is at least half of `log2 n`. -/
-theorem log2_div_two_le_log2_sqrt (n : Nat) (hn : n ≠ 0) : n.log2 / 2 ≤ n.sqrt.log2 := by
-  have h1 : 2 ^ (n.log2 / 2) * 2 ^ (n.log2 / 2) ≤ n := by
-    rw [← Nat.pow_add]
-    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) (Nat.log2_self_le hn)
-  have h2 := le_sqrt.2 h1
-  exact (Nat.le_log2 (Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.two_pow_pos _) h2))).2 h2
+theorem sqrt_lt {m n : Nat} : m.sqrt < n ↔ m < n * n := by
+  rw [← Decidable.not_iff_not]
+  simp [le_sqrt]
+
+theorem sqrt_eq_zero {n : Nat} : n.sqrt = 0 ↔ n = 0 := by
+  rw [← Decidable.not_iff_not]
+  simp [← Nat.one_le_iff_ne_zero, le_sqrt]
+
+theorem log2_sqrt (n : Nat) : n.sqrt.log2 = n.log2 / 2 := by
+  by_cases hn : n = 0
+  · subst hn; rfl
+  suffices ∀ a, a ≤ n.sqrt.log2 ↔ a ≤ n.log2 / 2 from
+    Nat.le_antisymm (this _ |>.mp (Nat.le_refl _)) (this _ |>.mpr (Nat.le_refl _))
+  simp [Nat.le_log2, sqrt_eq_zero, hn, le_sqrt, Nat.le_div_iff_mul_le, ← Nat.pow_add, Nat.mul_two]
