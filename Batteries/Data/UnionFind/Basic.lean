@@ -181,12 +181,12 @@ def root (self : UnionFind) (x : Fin self.size) : Fin self.size :=
     self.root ⟨y, self.parent'_lt x _⟩
 termination_by self.rankMax - self.rank x
 
-@[inherit_doc root]
+@[inherit_doc root, expose]
 def rootN (self : UnionFind) (x : Fin n) (h : n = self.size) : Fin n :=
   match n, h with | _, rfl => self.root x
 
 /-- Root of a union-find node. Panics if index is out of bounds. -/
-def root! (self : UnionFind) (x : Nat) : Nat :=
+@[expose] def root! (self : UnionFind) (x : Nat) : Nat :=
   if h : x < self.size then self.root ⟨x, h⟩ else panicWith x "index out of bounds"
 
 /-- Root of a union-find node. Returns input if index is out of bounds. -/
@@ -384,13 +384,13 @@ def find (self : UnionFind) (x : Fin self.size) :
     2.1.isLt := show _ < r.s.size by rw [r.size_eq]; exact r.root.2
     2.2 := by simp [size, r.size_eq] }
 
-@[inherit_doc find]
+@[inherit_doc find, expose]
 def findN (self : UnionFind) (x : Fin n) (h : n = self.size) : UnionFind × Fin n :=
   match n, h with | _, rfl => match self.find x with | ⟨s, r, h⟩ => (s, Fin.cast h r)
 
 /-- Find root of a union-find node, updating the structure using path compression.
   Panics if index is out of bounds. -/
-def find! (self : UnionFind) (x : Nat) : UnionFind × Nat :=
+@[expose] def find! (self : UnionFind) (x : Nat) : UnionFind × Nat :=
   if h : x < self.size then
     match self.find ⟨x, h⟩ with | ⟨s, r, _⟩ => (s, r)
   else
@@ -398,7 +398,7 @@ def find! (self : UnionFind) (x : Nat) : UnionFind × Nat :=
 
 /-- Find root of a union-find node, updating the structure using path compression.
   Returns inputs unchanged when index is out of bounds. -/
-def findD (self : UnionFind) (x : Nat) : UnionFind × Nat :=
+@[expose] def findD (self : UnionFind) (x : Nat) : UnionFind × Nat :=
   if h : x < self.size then
     match self.find ⟨x, h⟩ with | ⟨s, r, _⟩ => (s, r)
   else
@@ -526,7 +526,7 @@ def linkN (self : UnionFind) (x y : Fin n) (yroot : self.parent y = y) (h : n = 
     UnionFind := match n, h with | _, rfl => self.link x y yroot
 
 /-- Link a union-find node to a root node. Panics if either index is out of bounds. -/
-def link! (self : UnionFind) (x y : Nat) (yroot : self.parent y = y) : UnionFind :=
+@[expose] def link! (self : UnionFind) (x y : Nat) (yroot : self.parent y = y) : UnionFind :=
   if h : x < self.size ∧ y < self.size then
     self.link ⟨x, h.1⟩ ⟨y, h.2⟩ yroot
   else
@@ -549,25 +549,25 @@ def unionN (self : UnionFind) (x y : Fin n) (h : n = self.size) : UnionFind :=
 
 /-- Link two union-find nodes, uniting their respective classes.
 Panics if either index is out of bounds. -/
-def union! (self : UnionFind) (x y : Nat) : UnionFind :=
+@[expose] def union! (self : UnionFind) (x y : Nat) : UnionFind :=
   if h : x < self.size ∧ y < self.size then
     self.union ⟨x, h.1⟩ ⟨y, h.2⟩
   else
     panicWith self "index out of bounds"
 
 /-- Check whether two union-find nodes are equivalent, updating structure using path compression. -/
-def checkEquiv (self : UnionFind) (x y : Fin self.size) : UnionFind × Bool :=
+@[expose] def checkEquiv (self : UnionFind) (x y : Fin self.size) : UnionFind × Bool :=
   let ⟨s, ⟨r₁, _⟩, h⟩ := self.find x
   let ⟨s, ⟨r₂, _⟩, _⟩ := s.find (h ▸ y)
   (s, r₁ == r₂)
 
-@[inherit_doc checkEquiv]
+@[inherit_doc checkEquiv, expose]
 def checkEquivN (self : UnionFind) (x y : Fin n) (h : n = self.size) : UnionFind × Bool :=
   match n, h with | _, rfl => self.checkEquiv x y
 
 /-- Check whether two union-find nodes are equivalent, updating structure using path compression.
 Panics if either index is out of bounds. -/
-def checkEquiv! (self : UnionFind) (x y : Nat) : UnionFind × Bool :=
+@[expose] def checkEquiv! (self : UnionFind) (x y : Nat) : UnionFind × Bool :=
   if h : x < self.size ∧ y < self.size then
     self.checkEquiv ⟨x, h.1⟩ ⟨y, h.2⟩
   else
@@ -575,7 +575,7 @@ def checkEquiv! (self : UnionFind) (x y : Nat) : UnionFind × Bool :=
 
 /-- Check whether two union-find nodes are equivalent with path compression,
 returns `x == y` if either index is out of bounds -/
-def checkEquivD (self : UnionFind) (x y : Nat) : UnionFind × Bool :=
+@[expose] def checkEquivD (self : UnionFind) (x y : Nat) : UnionFind × Bool :=
   let (s, x) := self.findD x
   let (s, y) := s.findD y
   (s, x == y)
