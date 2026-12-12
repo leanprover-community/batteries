@@ -333,6 +333,7 @@ theorem sqrt_eq_zero {n : Nat} : n.sqrt = 0 ↔ n = 0 := by
   rw [← Decidable.not_iff_not]
   simp [← Nat.one_le_iff_ne_zero, le_sqrt]
 
+@[simp]
 theorem log2_sqrt (n : Nat) : n.sqrt.log2 = n.log2 / 2 := by
   by_cases hn : n = 0
   · subst hn; rfl
