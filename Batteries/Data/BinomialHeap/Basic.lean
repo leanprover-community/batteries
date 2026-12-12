@@ -95,12 +95,12 @@ Prefer `Heap.size`, which is the same for well formed heaps.
   | .cons r _ _ s => 1 <<< r + s.size
 
 /-- `O(1)`. Is the heap empty? -/
-@[inline] def Heap.isEmpty : Heap α → Bool
+@[expose, inline] def Heap.isEmpty : Heap α → Bool
   | .nil => true
   | _    => false
 
 /-- `O(1)`. The heap containing a single value `a`. -/
-@[inline] def Heap.singleton (a : α) : Heap α := .cons 0 a .nil .nil
+@[expose, inline] def Heap.singleton (a : α) : Heap α := .cons 0 a .nil .nil
 
 /-- `O(1)`. Auxiliary for `Heap.merge`: Is the minimum rank in `Heap` strictly larger than `n`? -/
 @[expose] def Heap.rankGT : Heap α → Nat → Prop
@@ -121,14 +121,15 @@ instance : Decidable (Heap.rankGT s n) :=
 `O(1)`. Auxiliary for `Heap.merge`: combines two heap nodes of the same rank
 into one with the next larger rank.
 -/
-@[inline] def combine (le : α → α → Bool) (a₁ a₂ : α) (n₁ n₂ : HeapNode α) : α × HeapNode α :=
+@[expose, inline] def combine (le : α → α → Bool) (a₁ a₂ : α) (n₁ n₂ : HeapNode α) :
+    α × HeapNode α :=
   if le a₁ a₂ then (a₁, .node a₂ n₂ n₁) else (a₂, .node a₁ n₁ n₂)
 
 /--
 Merge two forests of binomial trees. The forests are assumed to be ordered
 by rank and `merge` maintains this invariant.
 -/
-@[specialize] def Heap.merge (le : α → α → Bool) : Heap α → Heap α → Heap α
+@[expose, specialize] def Heap.merge (le : α → α → Bool) : Heap α → Heap α → Heap α
   | .nil, h  => h
   | h,  .nil => h
   | s₁@(.cons r₁ a₁ n₁ t₁), s₂@(.cons r₂ a₂ n₂ t₂) =>
@@ -149,7 +150,7 @@ termination_by s₁ s₂ => s₁.length + s₂.length
 `O(log n)`. Convert a `HeapNode` to a `Heap` by reversing the order of the nodes
 along the `sibling` spine.
 -/
-def HeapNode.toHeap (s : HeapNode α) : Heap α := go s s.rank .nil where
+@[expose] def HeapNode.toHeap (s : HeapNode α) : Heap α := go s s.rank .nil where
   /-- Computes `s.toHeap ++ res` tail-recursively, assuming `n = s.rank`. -/
   go : HeapNode α → Nat → Heap α → Heap α
   | .nil, _, res => res
@@ -200,11 +201,11 @@ needed to reconstruct the rest of the binomial heap.
     some (val, node.toHeap.merge le (before next))
 
 /-- `O(log n)`. Get the tail of the binomial heap after removing the minimum element. -/
-@[inline] def Heap.tail? (le : α → α → Bool) (h : Heap α) : Option (Heap α) :=
+@[expose, inline] def Heap.tail? (le : α → α → Bool) (h : Heap α) : Option (Heap α) :=
   deleteMin le h |>.map (·.snd)
 
 /-- `O(log n)`. Remove the minimum element of the heap. -/
-@[inline] def Heap.tail (le : α → α → Bool) (h : Heap α) : Heap α := tail? le h |>.getD .nil
+@[expose, inline] def Heap.tail (le : α → α → Bool) (h : Heap α) : Heap α := tail? le h |>.getD .nil
 
 theorem Heap.realSize_merge (le) (s₁ s₂ : Heap α) :
     (s₁.merge le s₂).realSize = s₁.realSize + s₂.realSize := by
@@ -302,23 +303,33 @@ section
 variable [Monad m] (nil : β) (join : α → β → β → m β)
 
 /-- `O(n)`. Fold a monadic function over the tree structure to accumulate a value. -/
-@[specialize] def HeapNode.foldTreeM : HeapNode α → m β
+@[expose, specialize] def HeapNode.foldTreeM : HeapNode α → m β
   | .nil => pure nil
   | .node a c s => do join a (← c.foldTreeM) (← s.foldTreeM)
 
 /-- `O(n)`. Fold a monadic function over the tree structure to accumulate a value. -/
-@[specialize] def Heap.foldTreeM : Heap α → m β
+@[expose, specialize] def Heap.foldTreeM : Heap α → m β
   | .nil => pure nil
   | .cons _ a c s => do join a (← c.foldTreeM nil join) (← s.foldTreeM)
 
 end
 
 /-- `O(n)`. Fold a function over the tree structure to accumulate a value. -/
-@[inline] def Heap.foldTree (nil : β) (join : α → β → β → β) (s : Heap α) : β :=
+@[expose, inline] def Heap.foldTree (nil : β) (join : α → β → β → β) (s : Heap α) : β :=
   Id.run <| s.foldTreeM nil join
 
+/--
+`O(n)`. The contents of a `HeapNode` as a list, in arbitrary order.
+This is intended mainly for specification purposes, like `HeapNode.realSize`;
+it satisfies the equations of `Heap.toListUnordered` node-wise, see
+`Heap.toListUnordered_cons`.
+-/
+@[expose, simp] def HeapNode.toListUnordered : HeapNode α → List α
+  | .nil => []
+  | .node a c s => a :: (c.toListUnordered ++ s.toListUnordered)
+
 /-- `O(n)`. Convert the heap to a list in arbitrary order. -/
-def Heap.toListUnordered (s : Heap α) : List α :=
+@[expose] def Heap.toListUnordered (s : Heap α) : List α :=
   s.foldTree id (fun a c s l => a :: c (s l)) []
 
 /-- `O(n)`. Convert the heap to an array in arbitrary order. -/
@@ -473,6 +484,209 @@ theorem Heap.WF.tail (hwf : (s : Heap α).WF le n) : (s.tail le).WF le 0 := by
   | none => exact Heap.WF.nil
   | some tl => exact hwf.tail? eq
 
+/-! ### Contents (`toListUnordered`) of heap operations -/
+
+/-- Auxiliary permutation rearrangement: swapping the two middle components. -/
+private theorem perm_append_append_middle_swap {l₁ l₂ l₃ l₄ : List α} :
+    List.Perm ((l₁ ++ l₂) ++ (l₃ ++ l₄)) ((l₁ ++ l₃) ++ (l₂ ++ l₄)) := by
+  simp only [List.append_assoc]
+  refine List.Perm.append_left _ ?_
+  rw [← List.append_assoc, ← List.append_assoc]
+  exact List.Perm.append_right _ List.perm_append_comm
+
+/-- Auxiliary permutation rearrangement: swapping the two left components. -/
+private theorem perm_append_append_swap {l₁ l₂ l₃ l₄ : List α} :
+    List.Perm ((l₁ ++ l₂) ++ (l₃ ++ l₄)) ((l₂ ++ l₃) ++ (l₁ ++ l₄)) :=
+  (List.Perm.append_right _ List.perm_append_comm).trans perm_append_append_middle_swap
+
+/-- Auxiliary permutation rearrangement: swapping the two left components. -/
+private theorem perm_append_left_swap {l₁ l₂ l₃ : List α} :
+    List.Perm (l₁ ++ (l₂ ++ l₃)) (l₂ ++ (l₁ ++ l₃)) := by
+  rw [← List.append_assoc, ← List.append_assoc]
+  exact List.Perm.append_right _ List.perm_append_comm
+
+/-- Auxiliary permutation rearrangement: moving a middle element to the front. -/
+private theorem perm_append_cons_append {a : α} {l₁ l₂ l₃ : List α} :
+    List.Perm (l₁ ++ a :: (l₂ ++ l₃)) (a :: ((l₂ ++ l₁) ++ l₃)) := by
+  rw [List.append_assoc]
+  exact List.perm_middle.trans (List.Perm.cons _ perm_append_left_swap)
+
+/-- Auxiliary permutation rearrangement for two cons-prefixed lists. -/
+private theorem perm_cons_append_cons_append {a b : α} {l₁ l₂ : List α} :
+    List.Perm ((a :: l₁) ++ (b :: l₂)) (a :: b :: (l₁ ++ l₂)) := by
+  rw [List.cons_append]
+  exact List.Perm.cons _ List.perm_middle
+
+/-- `HeapNode.foldTreeM` with the difference-list builder used by `Heap.toListUnordered`
+appends the contents of the node to the input list. -/
+private theorem HeapNode.foldTreeM_toListUnordered_append (s : HeapNode α) (l : List α) :
+    Id.run (s.foldTreeM id (fun a c s l => a :: c (s l))) l = s.toListUnordered ++ l := by
+  induction s generalizing l with
+  | nil => rfl
+  | node a c s ihc ihs =>
+    show a :: Id.run (c.foldTreeM id (fun a c s l => a :: c (s l)))
+        (Id.run (s.foldTreeM id (fun a c s l => a :: c (s l))) l) =
+      (a :: (c.toListUnordered ++ s.toListUnordered)) ++ l
+    rw [ihs, ihc, List.cons_append, List.append_assoc]
+
+/-- The empty heap has no contents. -/
+theorem Heap.toListUnordered_nil : (Heap.nil (α := α)).toListUnordered = [] := rfl
+
+/-- The contents of a `cons` node are the root, the child forest, and the remaining forest. -/
+theorem Heap.toListUnordered_cons (r : Nat) (a : α) (c : HeapNode α) (s : Heap α) :
+    (Heap.cons r a c s).toListUnordered = a :: (c.toListUnordered ++ s.toListUnordered) := by
+  show a :: Id.run (c.foldTreeM id (fun a c s l => a :: c (s l)))
+      (Id.run (s.foldTreeM id (fun a c s l => a :: c (s l))) []) = _
+  rw [HeapNode.foldTreeM_toListUnordered_append]
+  rfl
+
+/-- The contents of a singleton heap. -/
+theorem Heap.toListUnordered_singleton (a : α) : (Heap.singleton a).toListUnordered = [a] := by
+  rw [Heap.singleton, Heap.toListUnordered_cons, Heap.toListUnordered_nil]
+  simp [HeapNode.toListUnordered]
+
+/-- Auxiliary lemma for `HeapNode.toListUnordered_toHeap`: the accumulator version. -/
+private theorem HeapNode.toListUnordered_toHeap_go (s : HeapNode α) (n : Nat) (res : Heap α) :
+    List.Perm ((toHeap.go s n res).toListUnordered) (s.toListUnordered ++ res.toListUnordered) := by
+  induction s generalizing n res with
+  | nil => simp [toHeap.go]
+  | node a c s ihc ihs =>
+    simp only [toHeap.go]
+    refine (ihs (n - 1) (.cons (n - 1) a c res)).trans ?_
+    rw [Heap.toListUnordered_cons]
+    simp only [HeapNode.toListUnordered]
+    exact perm_append_cons_append
+
+/-- The contents of a `HeapNode` converted to a `Heap` are preserved (up to permutation). -/
+theorem HeapNode.toListUnordered_toHeap (s : HeapNode α) :
+    List.Perm (s.toHeap.toListUnordered) s.toListUnordered := by
+  refine (toListUnordered_toHeap_go s s.rank .nil).trans ?_
+  simp [Heap.toListUnordered_nil]
+
+/-- Merging two heaps preserves their contents (up to permutation). -/
+theorem Heap.toListUnordered_merge (le : α → α → Bool) (s₁ s₂ : Heap α) :
+    List.Perm ((s₁.merge le s₂).toListUnordered) (s₁.toListUnordered ++ s₂.toListUnordered) := by
+  unfold merge; split
+  · simp [Heap.toListUnordered_nil]
+  · simp [Heap.toListUnordered_nil]
+  · next r₁ a₁ n₁ t₁ r₂ a₂ n₂ t₂ =>
+    have IH₁ r a n := toListUnordered_merge le t₁ (cons r a n t₂)
+    have IH₂ r a n := toListUnordered_merge le (cons r a n t₁) t₂
+    have IH₃ := toListUnordered_merge le t₁ t₂
+    split
+    · -- `r₁ < r₂`
+      rw [Heap.toListUnordered_cons]
+      refine (List.Perm.cons _ (List.Perm.append_left _ (IH₁ r₂ a₂ n₂))).trans ?_
+      rw [Heap.toListUnordered_cons, Heap.toListUnordered_cons]
+      simp only [List.append_assoc, List.cons_append]
+      exact List.Perm.refl _
+    split
+    · -- `r₂ < r₁`
+      rw [Heap.toListUnordered_cons]
+      refine (List.Perm.cons _ (List.Perm.append_left _ (IH₂ r₁ a₁ n₁))).trans ?_
+      rw [Heap.toListUnordered_cons, Heap.toListUnordered_cons, List.cons_append]
+      refine (List.Perm.cons _ List.perm_middle).trans ((List.Perm.swap ..).trans ?_)
+      exact (List.Perm.cons _ (List.Perm.cons _ perm_append_left_swap)).trans
+        perm_cons_append_cons_append.symm
+    split; rename_i a n eq
+    have hcombine :
+        List.Perm (a :: (n.toListUnordered ++ (t₁.toListUnordered ++ t₂.toListUnordered)))
+          ((a₁ :: (n₁.toListUnordered ++ t₁.toListUnordered)) ++
+            (a₂ :: (n₂.toListUnordered ++ t₂.toListUnordered))) := by
+      rw [combine] at eq
+      split at eq <;> cases eq <;>
+        simp only [HeapNode.toListUnordered, List.cons_append]
+      · exact (List.Perm.cons _ (List.Perm.cons _ perm_append_append_swap)).trans
+          perm_cons_append_cons_append.symm
+      · exact ((List.Perm.swap ..).trans
+          (List.Perm.cons _ (List.Perm.cons _ perm_append_append_middle_swap))).trans
+            perm_cons_append_cons_append.symm
+    simp only []
+    split <;> split
+    · -- both tails have rank above `r`: the combined node is kept
+      rw [Heap.toListUnordered_cons, Heap.toListUnordered_cons, Heap.toListUnordered_cons]
+      exact (List.Perm.cons _ (List.Perm.append_left _ IH₃)).trans hcombine
+    · -- only the left tail has rank above `r`
+      refine (IH₂ (r₁ + 1) a n).trans ?_
+      rw [Heap.toListUnordered_cons, List.cons_append, List.append_assoc,
+        Heap.toListUnordered_cons, Heap.toListUnordered_cons]
+      exact hcombine
+    · -- only the right tail has rank above `r`
+      refine (IH₁ (r₁ + 1) a n).trans ?_
+      rw [Heap.toListUnordered_cons, Heap.toListUnordered_cons, Heap.toListUnordered_cons]
+      refine perm_append_cons_append.trans ((List.Perm.cons _ ?_).trans hcombine)
+      rw [List.append_assoc]
+    · -- neither tail has rank above `r`
+      rw [Heap.toListUnordered_cons, Heap.toListUnordered_cons, Heap.toListUnordered_cons]
+      exact (List.Perm.cons _ (List.Perm.append_left _ IH₃)).trans hcombine
+termination_by s₁.length + s₂.length
+
+/-- The contents invariant of a `FindMin` result, analogous to `FindMin.HasSize`. -/
+private def FindMin.HasContents (res : FindMin α) (l : List α) : Prop :=
+  ∃ m : List α,
+    (∀ s, List.Perm ((res.before s).toListUnordered) (m ++ s.toListUnordered)) ∧
+    List.Perm l (m ++ res.val :: (res.node.toListUnordered ++ res.next.toListUnordered))
+
+/-- `findMin` preserves the contents invariant, analogous to `Heap.realSize_findMin`. -/
+private theorem Heap.findMin_contents {s : Heap α}
+    (hk : ∀ s', List.Perm ((k s').toListUnordered) (K ++ s'.toListUnordered))
+    (hl : List.Perm l (K ++ s.toListUnordered))
+    (hres : res.HasContents l) :
+    (s.findMin le k res).HasContents l :=
+  match s with
+  | .nil => hres
+  | .cons r a c s => by
+    simp only [Heap.findMin]
+    have hk' : ∀ s', List.Perm (((k ∘ .cons r a c) s').toListUnordered)
+        ((K ++ (a :: c.toListUnordered)) ++ s'.toListUnordered) := fun s' => by
+      refine (hk (cons r a c s')).trans ?_
+      rw [Heap.toListUnordered_cons]
+      simp only [List.append_assoc, List.cons_append]
+      exact List.Perm.refl _
+    have hl' : List.Perm l ((K ++ (a :: c.toListUnordered)) ++ s.toListUnordered) := by
+      refine hl.trans ?_
+      rw [Heap.toListUnordered_cons]
+      simp only [List.append_assoc, List.cons_append]
+      exact List.Perm.refl _
+    split
+    · exact findMin_contents hk' hl' hres
+    · refine findMin_contents hk' hl' ⟨K, hk, ?_⟩
+      rw [Heap.toListUnordered_cons] at hl
+      exact hl
+
+/-- `deleteMin` removes exactly the returned element from the contents of the heap. -/
+theorem Heap.toListUnordered_deleteMin {s : Heap α} (eq : s.deleteMin le = some (a, s')) :
+    List.Perm (s.toListUnordered) (a :: s'.toListUnordered) := by
+  cases s with cases eq | cons r a c s => ?_
+  have hc : (s.findMin le (cons r a c) ⟨id, a, c, s⟩).HasContents
+      (a :: (c.toListUnordered ++ s.toListUnordered)) :=
+    Heap.findMin_contents (K := a :: c.toListUnordered)
+      (fun s' => by rw [Heap.toListUnordered_cons]; exact List.Perm.refl _)
+      (List.Perm.refl _)
+      ⟨[], fun s' => List.Perm.refl _, List.Perm.refl _⟩
+  revert hc
+  match s.findMin le (cons r a c) ⟨id, a, c, s⟩ with
+  | { before, val, node, next } =>
+    intro ⟨m, hb, hperm⟩
+    dsimp only at hb hperm
+    dsimp only
+    rw [Heap.toListUnordered_cons]
+    refine hperm.trans <| List.Perm.trans ?_
+      (List.Perm.cons val (((Heap.toListUnordered_merge ..).trans
+        (List.Perm.append (HeapNode.toListUnordered_toHeap node) (hb next))).symm))
+    refine List.perm_append_comm.trans ?_
+    rw [List.cons_append]
+    refine List.Perm.cons _ ?_
+    rw [List.append_assoc]
+    exact List.Perm.append_left _ List.perm_append_comm
+
+/-- `tail?` removes exactly one element from the contents of the heap. -/
+theorem Heap.toListUnordered_tail? {s : Heap α} {s' : Heap α} (eq : s.tail? le = some s') :
+    ∃ a, List.Perm (s.toListUnordered) (a :: s'.toListUnordered) := by
+  simp only [Heap.tail?] at eq
+  match eq₂ : s.deleteMin le, eq with
+  | some (a, tl), rfl => exact ⟨a, Heap.toListUnordered_deleteMin eq₂⟩
+
 end Imp
 end BinomialHeap
 
@@ -496,42 +710,45 @@ With a `BinomialHeap`, all three operations are `O(log n)`.
   { h : Heap α // h.WF le 0 }
 
 /-- `O(1)`. Make a new empty binomial heap. -/
-@[inline] def mkBinomialHeap (α : Type u) (le : α → α → Bool) : BinomialHeap α le :=
+@[expose, inline] def mkBinomialHeap (α : Type u) (le : α → α → Bool) : BinomialHeap α le :=
   ⟨.nil, Heap.WF.nil⟩
 
 namespace BinomialHeap
 variable {α : Type u} {le : α → α → Bool}
 
 /-- `O(1)`. Make a new empty binomial heap. -/
-@[inline] def empty : BinomialHeap α le := mkBinomialHeap α le
+@[expose, inline] def empty : BinomialHeap α le := mkBinomialHeap α le
 
 instance : EmptyCollection (BinomialHeap α le) := ⟨.empty⟩
 instance : Inhabited (BinomialHeap α le) := ⟨.empty⟩
 
 /-- `O(1)`. Is the heap empty? -/
-@[inline] def isEmpty (b : BinomialHeap α le) : Bool := b.1.isEmpty
+@[expose, inline] def isEmpty (b : BinomialHeap α le) : Bool := b.1.isEmpty
 
 /-- `O(log n)`. The number of elements in the heap. -/
-@[inline] def size (b : BinomialHeap α le) : Nat := b.1.size
+@[expose, inline] def size (b : BinomialHeap α le) : Nat := b.1.size
 
 /-- `O(1)`. Make a new heap containing `a`. -/
-@[inline] def singleton (a : α) : BinomialHeap α le := ⟨Heap.singleton a, Heap.WF.singleton⟩
+@[expose, inline] def singleton (a : α) : BinomialHeap α le := ⟨Heap.singleton a, Heap.WF.singleton⟩
 
 /-- `O(log n)`. Merge the contents of two heaps. -/
-@[inline] def merge : BinomialHeap α le → BinomialHeap α le → BinomialHeap α le
+@[expose, inline] def merge : BinomialHeap α le → BinomialHeap α le → BinomialHeap α le
   | ⟨b₁, h₁⟩, ⟨b₂, h₂⟩ => ⟨b₁.merge le b₂, h₁.merge h₂⟩
 
 /-- `O(log n)`. Add element `a` to the given heap `h`. -/
-@[inline] def insert (a : α) (h : BinomialHeap α le) : BinomialHeap α le := merge (singleton a) h
+@[expose, inline] def insert (a : α) (h : BinomialHeap α le) : BinomialHeap α le :=
+  merge (singleton a) h
 
 /-- `O(n log n)`. Construct a heap from a list by inserting all the elements. -/
-def ofList (le : α → α → Bool) (as : List α) : BinomialHeap α le := as.foldl (flip insert) empty
+@[expose] def ofList (le : α → α → Bool) (as : List α) : BinomialHeap α le :=
+  as.foldl (flip insert) empty
 
 /-- `O(n log n)`. Construct a heap from a list by inserting all the elements. -/
-def ofArray (le : α → α → Bool) (as : Array α) : BinomialHeap α le := as.foldl (flip insert) empty
+@[expose] def ofArray (le : α → α → Bool) (as : Array α) : BinomialHeap α le :=
+  as.foldl (flip insert) empty
 
 /-- `O(log n)`. Remove and return the minimum element from the heap. -/
-@[inline] def deleteMin (b : BinomialHeap α le) : Option (α × BinomialHeap α le) :=
+@[expose, inline] def deleteMin (b : BinomialHeap α le) : Option (α × BinomialHeap α le) :=
   match eq : b.1.deleteMin le with
   | none => none
   | some (a, tl) => some (a, ⟨tl, b.2.deleteMin eq⟩)
@@ -548,7 +765,7 @@ protected def forIn [Monad m] (b : BinomialHeap α le) (x : β) (f : α → β �
 instance [Monad m] : ForIn m (BinomialHeap α le) α := ⟨BinomialHeap.forIn⟩
 
 /-- `O(log n)`. Returns the smallest element in the heap, or `none` if the heap is empty. -/
-@[inline] def head? (b : BinomialHeap α le) : Option α := b.1.head? le
+@[expose, inline] def head? (b : BinomialHeap α le) : Option α := b.1.head? le
 
 /-- `O(log n)`. Returns the smallest element in the heap, or panics if the heap is empty. -/
 @[inline] def head! [Inhabited α] (b : BinomialHeap α le) : α := b.head?.get!
@@ -557,13 +774,13 @@ instance [Monad m] : ForIn m (BinomialHeap α le) α := ⟨BinomialHeap.forIn⟩
 @[inline] def headI [Inhabited α] (b : BinomialHeap α le) : α := b.head?.getD default
 
 /-- `O(log n)`. Removes the smallest element from the heap, or `none` if the heap is empty. -/
-@[inline] def tail? (b : BinomialHeap α le) : Option (BinomialHeap α le) :=
+@[expose, inline] def tail? (b : BinomialHeap α le) : Option (BinomialHeap α le) :=
   match eq : b.1.tail? le with
   | none => none
   | some tl => some ⟨tl, b.2.tail? eq⟩
 
 /-- `O(log n)`. Removes the smallest element from the heap, if possible. -/
-@[inline] def tail (b : BinomialHeap α le) : BinomialHeap α le := ⟨b.1.tail le, b.2.tail⟩
+@[expose, inline] def tail (b : BinomialHeap α le) : BinomialHeap α le := ⟨b.1.tail le, b.2.tail⟩
 
 /--
 `O(n log n)`. Monadic fold over the elements of a heap in increasing order,
@@ -585,7 +802,7 @@ by repeatedly pulling the minimum element out of the heap.
 @[inline] def toArray (b : BinomialHeap α le) : Array α := b.1.toArray le
 
 /-- `O(n)`. Convert the heap to a list in arbitrary order. -/
-@[inline] def toListUnordered (b : BinomialHeap α le) : List α := b.1.toListUnordered
+@[expose, inline] def toListUnordered (b : BinomialHeap α le) : List α := b.1.toListUnordered
 
 /-- `O(n)`. Convert the heap to an array in arbitrary order. -/
 @[inline] def toArrayUnordered (b : BinomialHeap α le) : Array α := b.1.toArrayUnordered
