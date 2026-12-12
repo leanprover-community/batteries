@@ -312,3 +312,34 @@ theorem add_mul_lt_mul_of_lt_of_lt {m n x y : Nat} (hx : x < m) (hy : y < n) :
     x + m * y < m * n := by
   rw [Nat.add_comm, Nat.mul_comm _ n]
   exact mul_add_lt_mul_of_lt_of_lt hy hx
+
+/-! ### log2 and sqrt -/
+
+/-- Multiplying by `2 ^ d` adds `d` to `log2`. -/
+theorem log2_mul_two_pow (m d : Nat) (hm : m ≠ 0) : (m * 2 ^ d).log2 = m.log2 + d := by
+  have h0 : m * 2 ^ d ≠ 0 := Nat.mul_ne_zero hm (Nat.ne_of_gt (Nat.two_pow_pos d))
+  apply Nat.le_antisymm
+  · apply Nat.le_of_lt_succ
+    rw [Nat.log2_lt h0, Nat.succ_eq_add_one, Nat.add_right_comm, Nat.pow_add]
+    exact Nat.mul_lt_mul_of_pos_right Nat.lt_log2_self (Nat.two_pow_pos d)
+  · rw [Nat.le_log2 h0, Nat.pow_add]
+    exact Nat.mul_le_mul_right _ (Nat.log2_self_le hm)
+
+/-- `m ≤ sqrt n` exactly when `m * m ≤ n`. -/
+theorem le_sqrt {m n : Nat} : m ≤ n.sqrt ↔ m * m ≤ n := by
+  constructor
+  · intro h; exact Nat.le_trans (Nat.mul_le_mul h h) (Nat.sqrt_le n)
+  · intro h
+    apply Nat.le_of_not_lt
+    intro hlt
+    have := Nat.lt_succ_sqrt n
+    have : n.sqrt.succ * n.sqrt.succ ≤ m * m := Nat.mul_le_mul hlt hlt
+    lia
+
+/-- `log2 (sqrt n)` is at least half of `log2 n`. -/
+theorem log2_div_two_le_log2_sqrt (n : Nat) (hn : n ≠ 0) : n.log2 / 2 ≤ n.sqrt.log2 := by
+  have h1 : 2 ^ (n.log2 / 2) * 2 ^ (n.log2 / 2) ≤ n := by
+    rw [← Nat.pow_add]
+    exact Nat.le_trans (Nat.pow_le_pow_right (by decide) (by lia)) (Nat.log2_self_le hn)
+  have h2 := le_sqrt.2 h1
+  exact (Nat.le_log2 (Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.two_pow_pos _) h2))).2 h2
