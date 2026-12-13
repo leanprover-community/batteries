@@ -76,9 +76,29 @@ theorem snd_takeTR [Stream σ α] (s : σ) (n : Nat) :
 @[csimp] theorem take_eq_takeTR : @take = @takeTR := by
   funext; ext : 1; rw [fst_takeTR]; rw [snd_takeTR, snd_take_eq_drop]
 
+@[simp] theorem drop_zero [Stream σ α] (s : σ) : drop s 0 = s := rfl
+
+theorem drop_of_next?_eq_none [Stream σ α] {s : σ} (h : next? s = none) (n : Nat) :
+    drop s n = s := by
+  cases n <;> simp [drop, h]
+
+theorem drop_succ_of_next?_eq_some [Stream σ α] {s t : σ} (h : next? s = some (x, t)) (n : Nat) :
+    drop s (n + 1) = drop t n := by
+  simp [drop, h]
+
+@[simp] theorem drop_drop [Stream σ α] (s : σ) (m n : Nat) :
+    drop (drop s m) n = drop s (m + n) := by
+  induction m generalizing s with
+  | zero => simp
+  | succ m ih =>
+    match h : next? s with
+    | none => simp [drop_of_next?_eq_none h]
+    | some (_, t) =>
+      rw [drop_succ_of_next?_eq_some h, ih, Nat.add_right_comm, drop_succ_of_next?_eq_some h]
+
 end Stream
 
-@[simp] theorem List.stream_drop_eq_drop (l : List α) : Stream.drop l n = l.drop n := by
+@[simp] theorem _root_.List.stream_drop_eq_drop (l : List α) : Stream.drop l n = l.drop n := by
   induction n generalizing l with
   | zero => rfl
   | succ n ih =>
@@ -86,7 +106,7 @@ end Stream
     | [] => rfl
     | _::_ => simp [Stream.drop, Stream.next?, List.drop_succ_cons, ih]
 
-@[simp] theorem List.stream_take_eq_take_drop (l : List α) :
+@[simp] theorem _root_.List.stream_take_eq_take_drop (l : List α) :
     Stream.take l n = (l.take n, l.drop n) := by
   induction n generalizing l with
   | zero => rfl
@@ -94,3 +114,35 @@ end Stream
     match l with
     | [] => rfl
     | _::_ => simp [Stream.take, Stream.next?, ih]
+
+theorem _root_.Subarray.next?_toList (s : Subarray α) :
+    Stream.next? s.toList = (Stream.next? s).map fun (x, t) => (x, t.toList) := by
+  have := s.start_le_stop
+  have := s.stop_le_array_size
+  show Stream.next? s.toList = (if h : s.start < s.stop then _ else none).map _
+  split
+  · simp only [Option.map_some, Subarray.toList_eq_drop_take]
+    rw [List.drop_eq_getElem_cons (by simp; lia)]
+    simp only [List.getElem_take, Array.getElem_toList]
+    rfl
+  · have : s.toList = [] := by rw [Subarray.toList_eq_drop_take]; simp; lia
+    rw [this]; rfl
+
+theorem _root_.Subarray.stop_of_next?_eq_some {s t : Subarray α} (h : Stream.next? s = some (x, t)) :
+    t.stop = s.stop := by
+  revert h
+  show (if h : s.start < s.stop then _ else none) = _ → _
+  split
+  · intro h; cases h; rfl
+  · nofun
+
+@[deprecated _root_.List.stream_drop_eq_drop (since := "2026-12-13")]
+theorem List.stream_drop_eq_drop (l : List α) : Stream.drop l n = l.drop n :=
+  _root_.List.stream_drop_eq_drop l
+
+@[deprecated _root_.List.stream_take_eq_take_drop (since := "2026-12-13")]
+theorem List.stream_take_eq_take_drop (l : List α) :
+    Stream.take l n = (l.take n, l.drop n) :=
+  _root_.List.stream_take_eq_take_drop l
+
+end Std
