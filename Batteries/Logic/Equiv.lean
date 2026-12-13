@@ -25,10 +25,8 @@ laws.
 
 open Function
 
-universe u v w x
-
 /-- `α ≃ β` is the type of functions from `α → β` with a two-sided inverse. -/
-structure Equiv (α : Sort u) (β : Sort v) where
+structure Equiv (α : Sort _) (β : Sort _) where
   /-- The forward map of an equivalence. -/
   protected toFun : α → β
   /-- The backward map of an equivalence. -/
@@ -43,10 +41,8 @@ infixl:25 " ≃ " => Equiv
 
 namespace Equiv
 
-variable {α : Sort u} {β : Sort v} {γ : Sort w} {δ : Sort x}
-
 /-- `Perm α` is the type of bijections from `α` to itself. -/
-abbrev Perm (α : Sort u) := Equiv α α
+abbrev Perm (α : Sort _) := Equiv α α
 
 /-! ## Projections -/
 
@@ -94,7 +90,7 @@ theorem invFun_eq_iff_eq_toFun (e : α ≃ β) {x : α} {y : β} : e.invFun y = 
 /-! ## Groupoid operations -/
 
 /-- Any type is equivalent to itself. -/
-@[refl] protected def refl (α : Sort u) : α ≃ α := ⟨id, id, fun _ => rfl, fun _ => rfl⟩
+@[refl] protected def refl (α : Sort _) : α ≃ α := ⟨id, id, fun _ => rfl, fun _ => rfl⟩
 
 instance inhabited' : Inhabited (α ≃ α) := ⟨Equiv.refl α⟩
 
@@ -106,8 +102,8 @@ protected def symm (e : α ≃ β) : β ≃ α := ⟨e.invFun, e.toFun, e.right_
 @[trans]
 protected def trans (e₁ : α ≃ β) (e₂ : β ≃ γ) : α ≃ γ :=
   ⟨e₂.toFun ∘ e₁.toFun, e₁.invFun ∘ e₂.invFun,
-    fun x => by simp only [comp_apply, e₂.left_inv (e₁.toFun x), e₁.left_inv x],
-    fun z => by simp only [comp_apply, e₁.right_inv (e₂.invFun z), e₂.right_inv z]⟩
+    fun x => (congrArg e₁.invFun (e₂.left_inv (e₁.toFun x))).trans (e₁.left_inv x),
+    fun z => (congrArg e₂.toFun (e₁.right_inv (e₂.invFun z))).trans (e₂.right_inv z)⟩
 
 instance : Trans Equiv Equiv Equiv where
   trans := Equiv.trans
@@ -153,20 +149,20 @@ theorem trans_assoc (e₁ : α ≃ β) (e₂ : β ≃ γ) (e₃ : γ ≃ δ) :
 /-! ## Casts -/
 
 /-- Equivalence between equal types. -/
-protected def cast {α β : Sort u} (h : α = β) : α ≃ β where
+protected def cast {α β : Sort _} (h : α = β) : α ≃ β where
   toFun := cast h
   invFun := cast h.symm
   left_inv := by grind
   right_inv := by grind
 
-@[simp] theorem cast_toFun {α β : Sort u} (h : α = β) (x : α) :
+@[simp] theorem cast_toFun {α β : Sort _} (h : α = β) (x : α) :
     (Equiv.cast h).toFun x = cast h x := rfl
 
-theorem cast_symm {α β : Sort u} (h : α = β) : Equiv.cast h.symm = (Equiv.cast h).symm := rfl
+theorem cast_symm {α β : Sort _} (h : α = β) : Equiv.cast h.symm = (Equiv.cast h).symm := rfl
 
-@[simp] theorem cast_refl {α : Sort u} (h : α = α := rfl) : Equiv.cast h = Equiv.refl α := rfl
+@[simp] theorem cast_refl {α : Sort _} (h : α = α := rfl) : Equiv.cast h = Equiv.refl α := rfl
 
-theorem cast_trans {α β γ : Sort u} (h₁ : α = β) (h₂ : β = γ) :
+theorem cast_trans {α β γ : Sort _} (h₁ : α = β) (h₂ : β = γ) :
     Equiv.cast (h₁.trans h₂) = (Equiv.cast h₁).trans (Equiv.cast h₂) := by
   subst h₁ h₂; rfl
 
