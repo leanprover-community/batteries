@@ -115,6 +115,9 @@ public import Batteries.Tactic.PrintOpaques
 public import Batteries.Tactic.PrintPrefix
 public import Batteries.Tactic.SeqFocus
 public import Batteries.Tactic.ShowUnused
+public import Batteries.Tactic.Simps
+public import Batteries.Tactic.Simps.Basic
+public import Batteries.Tactic.Simps.NotationClass
 public import Batteries.Tactic.SqueezeScope
 public import Batteries.Tactic.Trans
 public import Batteries.Tactic.Unreachable
