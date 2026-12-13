@@ -44,6 +44,11 @@ theorem toList_drop (as: Array α) (n : Nat) :
     (as.drop n).toList = as.toList.drop n := by
   simp only [drop, toList_extract, size_eq_length_toList, List.drop_eq_extract]
 
+/-! ### back -/
+
+@[simp] theorem back_push {xs : Array α} {x : α} : (xs.push x).back = x := by
+  simp [back_eq_getElem]
+
 /-! ### set -/
 
 /-! ### map -/

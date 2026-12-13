@@ -36,7 +36,9 @@ theorem foldr_assoc {op : α → α → α} [ha : Std.Associative op] {f : Fin n
 
 /-! ### clamp -/
 
-@[simp] theorem coe_clamp (n m : Nat) : (clamp n m : Nat) = min n m := rfl
+@[simp, grind =] theorem val_clamp (n m : Nat) : (clamp n m : Nat) = min n m := rfl
+
+@[deprecated (since := "2026-11-29")] alias coe_clamp := val_clamp
 
 /-! ### sum -/
 

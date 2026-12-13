@@ -12,7 +12,8 @@ public section
 namespace Fin
 
 /-- `min n m` as an element of `Fin (m + 1)` -/
-@[expose] def clamp (n m : Nat) : Fin (m + 1) := ⟨min n m, Nat.lt_succ_of_le (Nat.min_le_right ..)⟩
+@[expose, inline, implicit_reducible] def clamp (n m : Nat) : Fin (m + 1) :=
+  ⟨min n m, Nat.lt_succ_of_le (Nat.min_le_right ..)⟩
 
 /-- Heterogeneous monadic fold over `Fin n` from right to left:
 ```

@@ -3,8 +3,6 @@ on:
     # Other branches are built by `pull_request` when they have a PR.
     branches:
       - main
-      - nightly-testing
-      - 'lean-pr-testing-*'
   pull_request:
 
 name: ci
