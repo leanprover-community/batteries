@@ -96,30 +96,30 @@ theorem drop_succ_of_next?_eq_some [Stream σ α] {s t : σ} (h : next? s = some
     | some (_, t) =>
       rw [drop_succ_of_next?_eq_some h, ih, Nat.add_right_comm, drop_succ_of_next?_eq_some h]
 
-end Stream
+end Std.Stream
 
-@[simp] theorem _root_.List.stream_drop_eq_drop (l : List α) : Stream.drop l n = l.drop n := by
+@[simp] theorem List.stream_drop_eq_drop (l : List α) : Std.Stream.drop l n = l.drop n := by
   induction n generalizing l with
   | zero => rfl
   | succ n ih =>
     match l with
     | [] => rfl
-    | _::_ => simp [Stream.drop, Stream.next?, List.drop_succ_cons, ih]
+    | _::_ => simp [Std.Stream.drop, Std.Stream.next?, List.drop_succ_cons, ih]
 
-@[simp] theorem _root_.List.stream_take_eq_take_drop (l : List α) :
-    Stream.take l n = (l.take n, l.drop n) := by
+@[simp] theorem List.stream_take_eq_take_drop (l : List α) :
+    Std.Stream.take l n = (l.take n, l.drop n) := by
   induction n generalizing l with
   | zero => rfl
   | succ n ih =>
     match l with
     | [] => rfl
-    | _::_ => simp [Stream.take, Stream.next?, ih]
+    | _::_ => simp [Std.Stream.take, Std.Stream.next?, ih]
 
-theorem _root_.Subarray.next?_toList (s : Subarray α) :
-    Stream.next? s.toList = (Stream.next? s).map fun (x, t) => (x, t.toList) := by
+theorem Subarray.next?_toList (s : Subarray α) :
+    Std.Stream.next? s.toList = (Std.Stream.next? s).map fun (x, t) => (x, t.toList) := by
   have := s.start_le_stop
   have := s.stop_le_array_size
-  show Stream.next? s.toList = (if h : s.start < s.stop then _ else none).map _
+  show Std.Stream.next? s.toList = (if h : s.start < s.stop then _ else none).map _
   split
   · simp only [Option.map_some, Subarray.toList_eq_drop_take]
     rw [List.drop_eq_getElem_cons (by simp; lia)]
@@ -128,8 +128,8 @@ theorem _root_.Subarray.next?_toList (s : Subarray α) :
   · have : s.toList = [] := by rw [Subarray.toList_eq_drop_take]; simp; lia
     rw [this]; rfl
 
-theorem _root_.Subarray.stop_of_next?_eq_some {s t : Subarray α}
-    (h : Stream.next? s = some (x, t)) : t.stop = s.stop := by
+theorem Subarray.stop_of_next?_eq_some {s t : Subarray α}
+    (h : Std.Stream.next? s = some (x, t)) : t.stop = s.stop := by
   revert h
   show (if h : s.start < s.stop then _ else none) = _ → _
   split
@@ -137,12 +137,10 @@ theorem _root_.Subarray.stop_of_next?_eq_some {s t : Subarray α}
   · nofun
 
 @[deprecated _root_.List.stream_drop_eq_drop (since := "2026-12-13")]
-theorem List.stream_drop_eq_drop (l : List α) : Stream.drop l n = l.drop n :=
+theorem Std.List.stream_drop_eq_drop (l : List α) : Std.Stream.drop l n = l.drop n :=
   _root_.List.stream_drop_eq_drop l
 
 @[deprecated _root_.List.stream_take_eq_take_drop (since := "2026-12-13")]
-theorem List.stream_take_eq_take_drop (l : List α) :
-    Stream.take l n = (l.take n, l.drop n) :=
+theorem Std.List.stream_take_eq_take_drop (l : List α) :
+    Std.Stream.take l n = (l.take n, l.drop n) :=
   _root_.List.stream_take_eq_take_drop l
-
-end Std
