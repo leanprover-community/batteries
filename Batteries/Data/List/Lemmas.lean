@@ -64,6 +64,16 @@ theorem find?_zipIdx {xs : List α} {p : α → Bool} {k : Nat} :
 @[simp, grind =] theorem next?_nil : @next? α [] = none := rfl
 @[simp, grind =] theorem next?_cons (a l) : @next? α (a :: l) = some (a, l) := rfl
 
+/-! ### infix -/
+
+theorem infix_iff_exists_suffix_take {p l : List α} :
+    p <:+: l ↔ ∃ j ≤ l.length, p <:+ l.take j := by
+  constructor
+  · rintro ⟨s, t, rfl⟩
+    exact ⟨(s ++ p).length, by simp, by rw [take_left]; exact suffix_append ..⟩
+  · rintro ⟨j, -, s, hs⟩
+    exact ⟨s, l.drop j, by rw [hs, take_append_drop]⟩
+
 /-! ### dropLast -/
 
 theorem dropLast_eq_eraseIdx {xs : List α} {i : Nat} (last_idx : i + 1 = xs.length) :
