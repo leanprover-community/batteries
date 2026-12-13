@@ -24,7 +24,7 @@ laws.
 open Function
 
 /-- `α ≃ β` is the type of functions from `α → β` with a two-sided inverse. -/
-public structure Equiv (α : Sort _) (β : Sort _) where
+public structure Equiv (α β : Sort _) where
   /-- The forward map of an equivalence. -/
   protected toFun : α → β
   /-- The backward map of an equivalence. -/
@@ -110,6 +110,9 @@ public protected def trans (e₁ : α ≃ β) (e₂ : β ≃ γ) : α ≃ γ :=
 
 public instance : Trans Equiv Equiv Equiv where
   trans := Equiv.trans
+
+@[simp] public theorem trans_eq_trans (e₁ : α ≃ β) (e₂ : β ≃ γ) :
+    Trans.trans e₁ e₂ = e₁.trans e₂ := rfl
 
 @[simp, grind =] public theorem refl_toFun (x : α) : (Equiv.refl α).toFun x = x := rfl
 
