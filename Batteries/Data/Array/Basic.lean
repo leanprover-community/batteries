@@ -4,12 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Arthur Paulino, Floris van Doorn, Jannis Limperg
 -/
 module
-import Batteries.Tactic.Alias
+meta import Batteries.Tactic.Alias
 import Batteries.Data.UInt
 
 public section
 
-/-!
+/--!
 ## Definitions on Arrays
 
 This file contains various definitions on `Array`. It does not contain
@@ -24,7 +24,7 @@ elements when disregarding order and duplicates. `O(n*m)`! If your element type
 has an `Ord` instance, it is asymptotically more efficient to sort the two
 arrays, remove duplicates and then compare them elementwise.
 -/
-def equalSet [BEq α] (xs ys : Array α) : Bool :=
+@[expose] def equalSet [BEq α] (xs ys : Array α) : Bool :=
   xs.all (ys.contains ·) && ys.all (xs.contains ·)
 
 /--
@@ -77,7 +77,7 @@ considered.
 -/
 @[inline]
 protected def rangeMinI [ord : Ord α] [Inhabited α]
-    (xs : Array α) (start := 0) (stop := xs.size) : α :=
+    (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinD default start stop
 
 @[inherit_doc Array.rangeMinI, deprecated Array.rangeMinI (since := "2026-01-08")]
@@ -126,7 +126,7 @@ considered.
 -/
 @[inline]
 protected def rangeMaxI [ord : Ord α] [Inhabited α]
-    (xs : Array α) (start := 0) (stop := xs.size) : α :=
+    (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinI (ord := ord.opposite) start stop
 
 @[inherit_doc Array.rangeMaxI, deprecated Array.rangeMaxI (since := "2026-01-08")]
@@ -241,7 +241,7 @@ private theorem scanlM_loop_eq_scanlMFast_loop [Monad m]
   case isFalse h_nlt => grind [USize.lt_iff_toNat_lt]
 
 -- this theorem establishes that given the (unprovable) assumption that as.size < USize.size,
--- the scanlMFast and scanlM are equivalent
+the scanlMFast and scanlM are equivalent
 -- TODO (cmlsharp): prove an analogous theorem for scanrM
 private theorem scanlM_eq_scanlMFast [Monad m]
     {f : β → α → m β} {init : β} {as : Array α}
@@ -276,7 +276,7 @@ where
         USize.lt_add_one, USize.le_zero_iff]
       have : startM1.toNat < as.size := Nat.lt_of_lt_of_le ‹_› ‹_›
       have : (startM1 - stop) < (start - stop) := by grind only
-        [!USize.sub_add_cancel, USize.sub_right_inj, USize.add_comm, USize.lt_add_one,
+        [!USize.sub_add_cancel, USize.sub_right_inj, USize.add_comm, USize.add_one,
           USize.add_assoc, USize.add_right_inj]
       let next ← f (as.uget startM1 ‹_›) init
       loop f next as
@@ -309,7 +309,7 @@ By default, the entire array is folded.
 
 Examples:
 ```lean example
-example [Monad m] (f : α → β → m β) :
+example [Monad m] (f : α → β → m α) :
     Array.scanrM f x₀ #[a, b, c] = (do
       let x₁ ← f c x₀
       let x₂ ← f b x₁
@@ -319,7 +319,7 @@ example [Monad m] (f : α → β → m β) :
 ```
 
 ```lean example
-example [Monad m] (f : α → β → m β) :
+example [Monad m] (f : α → β → m α) :
     Array.scanrM f x₀ #[a, b, c] (start := 3) (stop := 1) = (do
       let x₁ ← f c x₀
       let x₂ ← f b x₁

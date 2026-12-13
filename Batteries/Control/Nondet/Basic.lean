@@ -5,13 +5,13 @@ Authors: Kim Morrison
 -/
 module
 
-import Batteries.Tactic.Lint.Misc
+import Batteries.Linter.Misc
 public import Batteries.Data.MLList.Basic
 public import Lean.Util.MonadBacktrack
 
 public section
 
-/-!
+/--!
 # A nondeterminism monad.
 
 We represent nondeterministic values in a type `α` as a single field structure containing an
