@@ -1207,4 +1207,8 @@ theorem dropWhile_eq (p : Char → Bool) (s : String) :
 @[simp] theorem toList_dropWhile (p : Char → Bool) (s : String) :
     (Legacy.dropWhile s p).toList = s.toList.dropWhile p := by simp [dropWhile_eq]
 
+theorem Slice.pos?_offset {s : Slice} (p : s.Pos) : s.pos? p.offset = some p := by
+  simp only [pos?, Pos.Raw.isValidForSlice_eq_true_iff.2 p.isValidForSlice, ↓reduceDIte]
+  rfl
+
 end String
