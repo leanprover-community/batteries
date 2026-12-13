@@ -39,7 +39,7 @@ theorem compareOfLessAndEq_eq_lt {x y : α} [LT α] [Decidable (x < y)] [Decidab
 
 end Batteries
 
-/*! Batteries features not in core Std */
+/-! Batteries features not in core Std -/
 
 namespace Std
 open Batteries (compareOfLessAndEq_eq_lt)
@@ -190,9 +190,9 @@ theorem LawfulBEqCmp.compareOfLessAndEq_of_lt_irrefl
 -- redundant? See `compareOfLessAndEq_of_lt_trans_of_lt_iff` in core
 theorem TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
     [LT α] [DecidableLT α] [DecidableEq α]
-    (lt_irrefl : ∀ x : α, ¬ x < x)
+    (lt_irrefl : ∀ x : α, ¬x < x)
     (lt_trans : ∀ {x y z : α}, x < y → y < z → x < z)
-    (lt_antisymm : ∀ {x y : α}, ¬ x < y → ¬ y < x → x = y) :
+    (lt_antisymm : ∀ {x y : α}, ¬x < y → ¬y < x → x = y) :
     TransCmp (α := α) (compareOfLessAndEq · ·) :=
   TransOrd.compareOfLessAndEq_of_lt_trans_of_lt_iff lt_trans <| by
     intros
@@ -211,9 +211,9 @@ theorem TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
 -- redundant? See `compareOfLessAndEq_of_antisymm_of_trans_of_total_of_not_le` in core
 theorem TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
     [LT α] [LE α] [DecidableLT α] [DecidableEq α]
-    (lt_irrefl : ∀ x : α, ¬ x < x)
+    (lt_irrefl : ∀ x : α, ¬x < x)
     (lt_trans : ∀ {x y z : α}, x < y → y < z → x < z)
-    (not_lt : ∀ {x y : α}, ¬ x < y → y ≤ x)
+    (not_lt : ∀ {x y : α}, ¬x < y → y ≤ x)
     (le_antisymm : ∀ {x y : α}, x ≤ y → y ≤ x → x = y) :
     TransCmp (α := α) (compareOfLessAndEq · ·) :=
   .compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
@@ -222,9 +222,9 @@ theorem TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
 -- make redundant?
 theorem LawfulLTCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
     [LT α] [DecidableLT α] [DecidableEq α]
-    (lt_irrefl : ∀ x : α, ¬ x < x)
+    (lt_irrefl : ∀ x : α, ¬x < x)
     (lt_trans : ∀ {x y z : α}, x < y → y < z → x < z)
-    (lt_antisymm : ∀ {x y : α}, ¬ x < y → ¬ y < x → x = y) :
+    (lt_antisymm : ∀ {x y : α}, ¬x < y → ¬y < x → x = y) :
     LawfulLTCmp (α := α) (compareOfLessAndEq · ·) :=
   { TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
       lt_irrefl lt_trans lt_antisymm with
@@ -233,9 +233,9 @@ theorem LawfulLTCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
 -- make redundant?
 theorem LawfulLTCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
     [LT α] [DecidableLT α] [DecidableEq α] [LE α]
-    (lt_irrefl : ∀ x : α, ¬ x < x)
+    (lt_irrefl : ∀ x : α, ¬x < x)
     (lt_trans : ∀ {x y z : α}, x < y → y < z → x < z)
-    (not_lt : ∀ {x y : α}, ¬ x < y → y ≤ x)
+    (not_lt : ∀ {x y : α}, ¬x < y → y ≤ x)
     (le_antisymm : ∀ {x y : α}, x ≤ y → y ≤ x → x = y) :
     LawfulLTCmp (α := α) (compareOfLessAndEq · ·) :=
   { TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
@@ -245,7 +245,7 @@ theorem LawfulLTCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
 -- make redundant?
 theorem LawfulLECmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
     [LT α] [DecidableLT α] [DecidableEq α] [LE α]
-    (lt_irrefl : ∀ x : α, ¬ x < x)
+    (lt_irrefl : ∀ x : α, ¬x < x)
     (lt_trans : ∀ {x y z : α}, x < y → y < z → x < z)
     (not_lt : ∀ {x y : α}, ¬x < y ↔ y ≤ x)
     (le_antisymm : ∀ {x y : α}, x ≤ y → y ≤ x → x = y) :
@@ -261,7 +261,7 @@ theorem LawfulLECmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
 
 theorem LawfulCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
     [LT α] [LE α] [DecidableLT α] [DecidableEq α]
-    (lt_irrefl : ∀ x : α, ¬ x < x)
+    (lt_irrefl : ∀ x : α, ¬x < x)
     (lt_trans : ∀ {x y z : α}, x < y → y < z → x < z)
     (not_lt : ∀ {x y : α}, ¬x < y ↔ y ≤ x)
     (le_antisymm : ∀ {x y : α}, x ≤ y → y ≤ x → x = y) :
