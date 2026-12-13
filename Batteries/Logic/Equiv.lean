@@ -111,7 +111,7 @@ public protected def trans (e₁ : α ≃ β) (e₂ : β ≃ γ) : α ≃ γ :=
 public instance : Trans Equiv Equiv Equiv where
   trans := Equiv.trans
 
-@[simp] public theorem trans_eq_trans (e₁ : α ≃ β) (e₂ : β ≃ γ) :
+@[simp] public theorem trans_def (e₁ : α ≃ β) (e₂ : β ≃ γ) :
     Trans.trans e₁ e₂ = e₁.trans e₂ := rfl
 
 @[simp, grind =] public theorem refl_toFun (x : α) : (Equiv.refl α).toFun x = x := rfl
