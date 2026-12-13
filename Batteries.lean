@@ -88,6 +88,7 @@ public import Batteries.Linter.TypeClass
 public import Batteries.Linter.UnnecessarySeqFocus
 public import Batteries.Linter.UnreachableTactic
 public import Batteries.Logic
+public import Batteries.Logic.Equiv
 public import Batteries.Recycling.MonadSatisfying
 public import Batteries.Recycling.RBTree
 public import Batteries.Tactic.Alias
