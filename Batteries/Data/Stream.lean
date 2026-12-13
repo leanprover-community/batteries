@@ -128,8 +128,8 @@ theorem _root_.Subarray.next?_toList (s : Subarray α) :
   · have : s.toList = [] := by rw [Subarray.toList_eq_drop_take]; simp; lia
     rw [this]; rfl
 
-theorem _root_.Subarray.stop_of_next?_eq_some {s t : Subarray α} (h : Stream.next? s = some (x, t)) :
-    t.stop = s.stop := by
+theorem _root_.Subarray.stop_of_next?_eq_some {s t : Subarray α}
+    (h : Stream.next? s = some (x, t)) : t.stop = s.stop := by
   revert h
   show (if h : s.start < s.stop then _ else none) = _ → _
   split
