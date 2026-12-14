@@ -63,7 +63,7 @@ Fin.foldlM n f x₀ = do
 ```
 This is the dependent version of `Fin.foldlM`. -/
 @[expose, inline] def dfoldlM [Monad m] (n : Nat) (α : Fin (n + 1) → Type _)
-    (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (init : α (last n)) : m (α (last n)) :=
+    (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (init : α 0) : m (α (last n)) :=
   loop 0 (Nat.zero_lt_succ n) init where
   /-- Inner loop for `Fin.dfoldlM`.
     ```
@@ -86,7 +86,7 @@ This is the dependent version of `Fin.foldlM`. -/
 
 This is the dependent version of `Fin.foldl`. -/
 @[expose, inline] def dfoldl (n : Nat) (α : Fin (n + 1) → Type _)
-    (f : ∀ (i : Fin n), α i.castSucc → α i.succ) (init : α (last n)) : α (last n) :=
+    (f : ∀ (i : Fin n), α i.castSucc → α i.succ) (init : α 0) : α (last n) :=
   dfoldlM (m := Id) n α f init
 
 /-- Sum of a tuple indexed by `Fin n`. -/

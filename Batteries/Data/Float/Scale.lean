@@ -5,7 +5,7 @@
 -/
 module
 
-public import Batteries/Data.Float.Bits
+public import Batteries.Data.Float.Bits
 
 /--!
 # Powers of two and scaling for `Float` and `Float32`

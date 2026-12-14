@@ -5,8 +5,8 @@
 -/
 module
 
-public import Batteries/Data.Float.ErrorFree
-public import Batteries/Data.Float.Scale
+public import Batteries.Data.Float.ErrorFree
+public import Batteries.Data.Float.Scale
 
 /--!
 # Elementary functions for `Float` and `Float32` missing from core

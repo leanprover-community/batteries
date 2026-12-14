@@ -1,6 +1,6 @@
 module -- deprecated_module: ignore
 
-public import Batteries/Data.HashMap.Basic
+public import Batteries.Data.HashMap.Basic
 
 deprecated_module
   "This module has been moved to `leanprover-community/batteries-recycling`; \

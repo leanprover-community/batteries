@@ -59,7 +59,7 @@ def pmap {ε : Type u} {α β : Type v} (x : Except ε α) (f : (a : α) → x =
     (f : (a' : α) → (.ok a : Except ε α) = .ok a' → β) :
     Except.pmap (.ok a) f = .ok (f a rfl) := rfl
 
-@[simp] theorem pmap_id {ε : Type u} {α β : Type v} (x : Except ε α) :
+@[simp] theorem pmap_id {ε : Type u} {α : Type v} (x : Except ε α) :
     x.pmap (fun a _ => a) = x := by cases x <;> simp
 
 @[simp] theorem map_pmap (g : β → γ) (x : Except ε α) (f : (a : α) → x = .ok a → β) :

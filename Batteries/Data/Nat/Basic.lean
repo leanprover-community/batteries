@@ -58,7 +58,7 @@ protected def recDiag {motive : Nat → Nat → Sort _}
   (zero_zero : motive 0 0)
   (zero_succ : ∀ n, motive 0 n → motive 0 (n+1))
   (succ_zero : ∀ m, motive m 0 → motive (m+1) 0)
-  (succ_succ : ∀ m n, motive (m+1) (n+1)) :
+  (succ_succ : ∀ m n, motive m n → motive (m+1) (n+1)) :
     (m n : Nat) → motive m n := Nat.recDiagAux left right succ_succ
 where
   /-- Left leg for `Nat.recDiag` -/
@@ -77,8 +77,8 @@ where
 protected def recDiagOn {motive : Nat → Nat → Sort _} (m n : Nat)
   (zero_zero : motive 0 0)
   (zero_succ : ∀ n, motive 0 n → motive 0 (n+1))
-  (succ_zero : ∀ m, motive (m+1) 0)
-  (succ_succ : ∀ m n, motive (m+1) (n+1)) :
+  (succ_zero : ∀ m, motive m 0 → motive (m+1) 0)
+  (succ_succ : ∀ m n, motive m n → motive (m+1) (n+1)) :
     motive m n := Nat.recDiag zero_zero zero_succ succ_zero succ_succ m n
 
 /--
