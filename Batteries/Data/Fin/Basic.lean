@@ -12,7 +12,8 @@ public section
 namespace Fin
 
 /-- `min n m` as an element of `Fin (m + 1)` -/
-@[expose] def clamp (n m : Nat) : Fin (m + 1) := ⟨min n m, Nat.lt_succ_of_le (Nat.min_le_right ..)⟩
+@[expose, inline, implicit_reducible] def clamp (n m : Nat) : Fin (m + 1) :=
+  ⟨min n m, Nat.lt_succ_of_le (Nat.min_le_right ..)⟩
 
 /-- Heterogeneous monadic fold over `Fin n` from right to left:
 ```
@@ -62,7 +63,7 @@ Fin.foldlM n f x₀ = do
 ```
 This is the dependent version of `Fin.foldlM`. -/
 @[expose, inline] def dfoldlM [Monad m] (n : Nat) (α : Fin (n + 1) → Type _)
-    (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (init : α 0) : m (α (last n)) :=
+    (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (init : α (last n)) : m (α (last n)) :=
   loop 0 (Nat.zero_lt_succ n) init where
   /-- Inner loop for `Fin.dfoldlM`.
     ```
@@ -85,7 +86,7 @@ This is the dependent version of `Fin.foldlM`. -/
 
 This is the dependent version of `Fin.foldl`. -/
 @[expose, inline] def dfoldl (n : Nat) (α : Fin (n + 1) → Type _)
-    (f : ∀ (i : Fin n), α i.castSucc → α i.succ) (init : α 0) : α (last n) :=
+    (f : ∀ (i : Fin n), α i.castSucc → α i.succ) (init : α (last n)) : α (last n) :=
   dfoldlM (m := Id) n α f init
 
 /-- Sum of a tuple indexed by `Fin n`. -/
@@ -142,4 +143,4 @@ Compute the element of `Fin (m * n)` with quotient `i : Fin m` and remainder `j 
 when divided by `n`.
 -/
 @[expose] def mkDivMod (i : Fin m) (j : Fin n) : Fin (m * n) :=
-  ⟨n * i + j, Nat.mul_add_lt_mul_of_lt_of_lt i.is_lt j.is_lt⟩
+  ⟨i.val.mkDivMod j, Nat.mkDivMod_lt_mul_of_lt i.is_lt j⟩

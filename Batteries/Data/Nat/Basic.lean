@@ -32,6 +32,11 @@ def strongRecMeasure (f : α → Nat) {motive : α → Sort _}
   ind x fun y _ => strongRecMeasure f ind y
 termination_by f x
 
+theorem strongRecMeasure_eq (f : α → Nat) {motive : α → Sort _}
+    (ind : ∀ x, (∀ y, f y < f x → motive y) → motive x) (x : α) :
+    strongRecMeasure f ind x = ind x fun y _ => strongRecMeasure f ind y := by
+  rw [strongRecMeasure]
+
 /--
   Simple diagonal recursor for `Nat`
 -/
@@ -53,7 +58,7 @@ protected def recDiag {motive : Nat → Nat → Sort _}
   (zero_zero : motive 0 0)
   (zero_succ : ∀ n, motive 0 n → motive 0 (n+1))
   (succ_zero : ∀ m, motive m 0 → motive (m+1) 0)
-  (succ_succ : ∀ m n, motive m n → motive (m+1) (n+1)) :
+  (succ_succ : ∀ m n, motive (m+1) (n+1)) :
     (m n : Nat) → motive m n := Nat.recDiagAux left right succ_succ
 where
   /-- Left leg for `Nat.recDiag` -/
@@ -72,8 +77,8 @@ where
 protected def recDiagOn {motive : Nat → Nat → Sort _} (m n : Nat)
   (zero_zero : motive 0 0)
   (zero_succ : ∀ n, motive 0 n → motive 0 (n+1))
-  (succ_zero : ∀ m, motive m 0 → motive (m+1) 0)
-  (succ_succ : ∀ m n, motive m n → motive (m+1) (n+1)) :
+  (succ_zero : ∀ m, motive (m+1) 0)
+  (succ_succ : ∀ m n, motive (m+1) (n+1)) :
     motive m n := Nat.recDiag zero_zero zero_succ succ_zero succ_succ m n
 
 /--
@@ -97,3 +102,7 @@ Construct a natural number from a sequence of bits using little endian conventio
 
 -- Forward port of lean4#10739
 instance {n : Nat} : NeZero (n^0) := ⟨Nat.one_ne_zero⟩
+
+/-- Compute the element of Nat with quotient `i : Nat` and remainder `j : Fin n` when
+divided by `n`.  -/
+@[expose] def mkDivMod (i : Nat) {n : Nat} (j : Fin n) : Nat := n * i + j
