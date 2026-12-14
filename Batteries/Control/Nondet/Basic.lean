@@ -11,7 +11,7 @@ public import Lean.Util.MonadBacktrack
 
 public section
 
-/--!
+/-!
 # A nondeterminism monad.
 
 We represent nondeterministic values in a type `α` as a single field structure containing an
