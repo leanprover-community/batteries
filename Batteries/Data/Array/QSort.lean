@@ -7,7 +7,7 @@ module
 
 import all Init.Data.Array.QSort.Basic
 
-/--!
+/-!
 # Correctness of `Array.qsort`
 
 We prove that `Array.qsort lt lo hi` permutes its input, leaves the array unchanged outside the
