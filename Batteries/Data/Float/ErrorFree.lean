@@ -5,7 +5,7 @@
 -/
 module
 
-/--!
+/-!
 # Error-free transformations for `Float` and `Float32`
 
 The rounding error of a sum or a product of two floating-point numbers is itself a

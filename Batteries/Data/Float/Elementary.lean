@@ -8,7 +8,7 @@ module
 public import Batteries.Data.Float.ErrorFree
 public import Batteries.Data.Float.Scale
 
-/--!
+/-!
 # Elementary functions for `Float` and `Float32` missing from core
 
 * `hypot x y`, `sqrt (x * x + y * y)` without undue overflow or underflow, as in IEEE 754-2019

@@ -7,7 +7,7 @@ module
 
 public import Batteries.Data.Float.Bits
 
-/--!
+/-!
 # Powers of two and scaling for `Float` and `Float32`
 
 `twoPow n` is `2 ^ n` built from its bit pattern, `exponent? x` is the exponent of `x`
