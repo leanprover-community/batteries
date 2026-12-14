@@ -5,7 +5,7 @@ Authors: Arthur Paulino, Floris van Doorn, Jannis Limperg
 -/
 module
 meta import Batteries.Tactic.Alias
-import Batteries.Data.UInt
+import Batteries/Data/UInt
 
 public section
 
@@ -233,7 +233,7 @@ private theorem scanlM_loop_eq_scanlMFast_loop [Monad m]
       show USize.ofNat start < USize.ofNat stop by simp_all [USize.lt_iff_toNat_lt]]
     apply bind_congr
     intro next
-     have h_start_succ : USize.ofNat start + 1 = USize.ofNat (start + 1) := by
+    have h_start_succ : USize.ofNat start + 1 = USize.ofNat (start + 1) := by
       simp_all only [← USize.toNat_inj, USize.toNat_add]
       grind only [USize.size_eq, USize.toNat_ofNat_of_le_of_lt]
     rw [h_start_succ]
@@ -300,7 +300,7 @@ private unsafe def scanrMUnsafe [Monad m] (f : α → β → m β) (init : β) (
   scanrMFast (h_size := as.unsafe_sizeFitsUSize) f init as (start := start) (stop := stop)
 
 /--
-Folds a monadic function over an array from the right, accumulating the partial results starting
+Folds a monadic function over the array from the right, accumulating the partial results starting
 with `init`. The accumulated value is combined with the each element of the list in order using `f`.
 
 The optional parameters `start` and `stop` control the region of the array to be folded. Folding
