@@ -9,7 +9,7 @@ import Batteries.Data.UInt
 
 public section
 
-/--!
+/-!
 ## Definitions on Arrays
 
 This file contains various definitions on `Array`. It does not contain
@@ -320,7 +320,7 @@ example [Monad m] (f : α → β → m β) :
 
 ```lean example
 example [Monad m] (f : α → β → m β) :
-    Array.scanrM f x₀ #[a, c] (start := 3) (stop := 1) = (do
+    Array.scanrM f x₀ #[a, b, c] (start := 3) (stop := 1) = (do
       let x₁ ← f c x₀
       let x₂ ← f b x₁
       pure #[x₂, x₁, x₀])
