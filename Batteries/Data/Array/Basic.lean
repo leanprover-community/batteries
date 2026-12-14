@@ -5,11 +5,11 @@ Authors: Arthur Paulino, Floris van Doorn, Jannis Limperg
 -/
 module
 meta import Batteries.Tactic.Alias
-import Batteries/Data/UInt
+import Batteries.Data.UInt
 
 public section
 
-/-!
+/--!
 ## Definitions on Arrays
 
 This file contains various definitions on `Array`. It does not contain
@@ -300,7 +300,7 @@ private unsafe def scanrMUnsafe [Monad m] (f : α → β → m β) (init : β) (
   scanrMFast (h_size := as.unsafe_sizeFitsUSize) f init as (start := start) (stop := stop)
 
 /--
-Folds a monadic function over the array from the right, accumulating the partial results starting
+Folds a monadic function over an array from the right, accumulating the partial results starting
 with `init`. The accumulated value is combined with the each element of the list in order using `f`.
 
 The optional parameters `start` and `stop` control the region of the array to be folded. Folding
@@ -320,7 +320,7 @@ example [Monad m] (f : α → β → m β) :
 
 ```lean example
 example [Monad m] (f : α → β → m β) :
-    Array.scanrM f x₀ #[a, b, c] (start := 3) (stop := 1) = (do
+    Array.scanrM f x₀ #[a, c] (start := 3) (stop := 1) = (do
       let x₁ ← f c x₀
       let x₂ ← f b x₁
       pure #[x₂, x₁, x₀])
