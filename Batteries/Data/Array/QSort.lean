@@ -202,7 +202,7 @@ private theorem qsort_sort_sorted (lt : α → α → Bool) (asymm : ∀ a b, lt
     have hrj := hr j' hj'' (by lia) hj₂
     by_cases him' : i' = mid
     · subst him'; exact hrj
-    · exact trans _ _ _ hrj (asymm _ _ (hl i' hi'' hi₁ (by lia))
+    · exact trans _ _ _ hrj (asymm _ _ (hl i' hi'' hi₁ (by lia)))
   | case3 as lo hi w hlo hhi h => intro i j _ _ _ _ _; lia
 
 public theorem qsort_perm {xs : Array α} {lt : α → α → Bool} {lo hi : Nat} :
