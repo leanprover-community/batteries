@@ -29,6 +29,8 @@ theorem eq_swap_iff_ge_iff_le : ∀ {o₁ o₂ : Ordering},
 
 end Ordering
 
+/-! ### Irreflexive, asymmetric and trichotomous relations -/
+
 namespace Std
 
 theorem Irrefl.ne_of_rel {r : α → α → Prop} [Irrefl r] {a b : α} :
@@ -121,21 +123,17 @@ end Batteries
 namespace Std
 
 namespace OrientedCmp
-variable {cmp : α → α → Ordering} [OrientedCmp cmp]
 
-theorem isLE_iff_isGE : (cmp x y).isGE = (cmp y x).isLE := OrientedCmp.isGE_eq_isLE
-
-theorem le_iff_ge : cmp x y ≠ .gt ↔ cmp y x ≠ .lt :=
+theorem le_iff_ge {cmp} [OrientedCmp (α := α) cmp] : cmp x y ≠ .gt ↔ cmp y x ≠ .lt :=
   not_congr OrientedCmp.gt_iff_lt
 
-public theorem _root_.Std.OrientedCmp.of_ge_iff_le {α : Type u} {cmp : α → α → Ordering}
-    (h : ∀ a b : α, (cmp a b).isGE ↔ (cmp b a).isLE) : OrientedCmp cmp where
-  eq_swap {a b} := by simp [Ordering.eq_swap_iff_ge_iff_le, h]
+theorem of_ge_eq_le {cmp} (h : ∀ a b : α, (cmp a b).isGE = (cmp b a).isLE) :
+    OrientedCmp cmp where eq_swap := by simp [Ordering.eq_swap_iff_ge_iff_le, h]
 
 end OrientedCmp
 
 namespace TransCmp
-variable {cmp : α → α → Ordering} [TransCmp cmp]
+variable {cmp} [TransCmp (α := α) cmp]
 
 theorem le_trans : cmp x y ≠ .gt → cmp y z ≠ .gt → cmp x z ≠ .gt := by
   simp only [ne_eq, ← Ordering.isLE_iff_ne_gt]; exact isLE_trans
@@ -161,9 +159,8 @@ namespace LawfulEqCmp
 
 alias eq_eq_iff_eq := compare_eq_iff_eq
 
-section
-
-variable {α : Type u} {cmp : α → α → Ordering} [LawfulEqCmp cmp]
+section Lawful
+variable {cmp} [LawfulEqCmp (α := α) cmp]
 
 theorem ne_iff_ne : cmp x y ≠ .eq ↔ x ≠ y := by simp
 theorem isEq_iff : (cmp x y).isEq ↔ x = y := by simp
@@ -177,48 +174,48 @@ theorem isEq_eq [DecidableEq α] : (cmp x y).isEq = decide (x = y) :=
 theorem isNe_eq [DecidableEq α] : (cmp x y).isNe = !decide (x = y) :=
   match h : (cmp x y).isNe with | true | false => by simpa using h
 
-end
+end Lawful
 
-theorem of_eq_iff_eq {cmp : α → α → Ordering} (h : ∀ {x y}, cmp x y = .eq ↔ x = y) :
+theorem of_eq_iff_eq {cmp} (h : ∀ {x y : α}, cmp x y = .eq ↔ x = y) :
     LawfulEqCmp cmp where
   compare_self := h.mpr rfl
   eq_of_compare := h.mp
 
-theorem of_ne_iff_ne {cmp : α → α → Ordering} (h : ∀ {x y}, cmp x y ≠ .eq ↔ x ≠ y) :
+theorem of_ne_iff_ne {cmp} (h : ∀ {x y : α}, cmp x y ≠ .eq ↔ x ≠ y) :
     LawfulEqCmp cmp := .of_eq_iff_eq <|
   Classical.not_not.symm.trans ((not_congr h).trans Classical.not_not)
 
-theorem of_isEq_iff {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isEq ↔ x = y) :
+theorem of_isEq_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isEq ↔ x = y) :
     LawfulEqCmp cmp := of_eq_iff_eq (Ordering.isEq_iff_eq_eq.symm.trans h)
 
-theorem of_isNe_iff {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isNe ↔ x ≠ y) :
+theorem of_isNe_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isNe ↔ x ≠ y) :
     LawfulEqCmp cmp := .of_ne_iff_ne (Ordering.isNe_iff_ne_eq.symm.trans h)
 
 end LawfulEqCmp
 
 namespace LawfulBEqCmp
 
+variable [BEq α]
+
 alias eq_eq_iff_beq := compare_eq_iff_beq
 
 alias isEq_eq := isEq_compare_eq_beq
 
-theorem isNe_eq [BEq α] {cmp : α → α → Ordering} [LawfulBEqCmp cmp] :
+theorem isNe_eq {cmp} [LawfulBEqCmp (α := α) cmp] :
     (cmp x y).isNe = (x != y) :=
   match h : (cmp x y).isNe with | true | false => by simpa [bne, eq_eq_iff_beq] using h
 
-theorem of_eq_iff_beq {cmp : α → α → Ordering} [BEq α] (h : ∀ {x y}, cmp x y = .eq ↔ x == y) :
+theorem of_eq_iff_beq {cmp} (h : ∀ {x y : α}, cmp x y = .eq ↔ x == y) :
     LawfulBEqCmp cmp where
   compare_eq_iff_beq := h
 
-theorem of_ne_iff_bne {cmp : α → α → Ordering} [BEq α] (h : ∀ {x y}, cmp x y ≠ .eq ↔ x != y) :
+theorem of_ne_iff_bne {cmp} (h : ∀ {x y : α}, cmp x y ≠ .eq ↔ x != y) :
     LawfulBEqCmp cmp := .mk (Classical.not_not.symm.trans ((not_congr h).trans (by simp [bne])))
 
-theorem of_isEq_eq {cmp : α → α → Ordering} [BEq α]
-    (h : ∀ {x y}, (cmp x y).isEq = (x == y)) : LawfulBEqCmp cmp :=
+theorem of_isEq_eq {cmp} (h : ∀ {x y : α}, (cmp x y).isEq = (x == y)) : LawfulBEqCmp cmp :=
   .of_eq_iff_beq (by simp [h.symm])
 
-theorem of_isNe_eq {cmp : α → α → Ordering} [BEq α]
-    (h : ∀ {x y}, (cmp x y).isNe = (x != y)) : LawfulBEqCmp cmp :=
+theorem of_isNe_eq {cmp} (h : ∀ {x y : α}, (cmp x y).isNe = (x != y)) : LawfulBEqCmp cmp :=
   .of_ne_iff_bne (by simp [h.symm])
 
 end LawfulBEqCmp
@@ -229,12 +226,12 @@ class LawfulLTCmp [LT α] (cmp : α → α → Ordering) : Prop where
   eq_lt_iff_lt : cmp x y = .lt ↔ x < y
 
 namespace LawfulLTCmp
+variable [LT α]
 
 attribute [simp] eq_lt_iff_lt
 
-section
-
-variable [LT α] {cmp : α → α → Ordering} [LawfulLTCmp cmp]
+section Lawful
+variable {cmp} [LawfulLTCmp (α := α) cmp]
 
 theorem ne_lt_iff_not_lt : cmp x y ≠ .lt ↔ ¬ x < y := not_congr eq_lt_iff_lt
 theorem isLT_iff : (cmp x y).isLT ↔ x < y := by simp
@@ -248,18 +245,16 @@ theorem isGE_eq_false_iff : (cmp x y).isGE = false ↔ x < y := by simp
 theorem isGE_eq [DecidableLT α] : (cmp x y).isGE = !decide (x < y) :=
   match h : (cmp x y).isGE with | true | false => by simpa [Ordering.isGE_iff_ne_lt] using h
 
-end
+end Lawful
 
-theorem of_eq_lt_iff_lt [LT α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y = .lt ↔ x < y) : LawfulLTCmp cmp := ⟨h⟩
-theorem of_ne_lt_iff_not_lt [LT α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y ≠ .lt ↔ ¬ x < y) : LawfulLTCmp cmp := .of_eq_lt_iff_lt <|
-  Classical.not_not.symm.trans ((not_congr h).trans Classical.not_not)
+theorem of_eq_lt_iff_lt {cmp} (h : ∀ {x y : α}, cmp x y = .lt ↔ x < y) : LawfulLTCmp cmp := ⟨h⟩
+theorem of_ne_lt_iff_not_lt {cmp} (h : ∀ {x y : α}, cmp x y ≠ .lt ↔ ¬ x < y) : LawfulLTCmp cmp :=
+  .of_eq_lt_iff_lt <| Classical.not_not.symm.trans ((not_congr h).trans Classical.not_not)
 
-theorem of_isLT_iff [LT α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isLT ↔ x < y) :
-    LawfulLTCmp cmp := .of_eq_lt_iff_lt <| Ordering.isLT_iff_eq_lt.symm.trans h
-theorem of_isGE_iff [LT α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isGE ↔ ¬ x < y) :
-    LawfulLTCmp cmp := .of_ne_lt_iff_not_lt <| Ordering.isGE_iff_ne_lt.symm.trans h
+theorem of_isLT_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isLT ↔ x < y) : LawfulLTCmp cmp :=
+  .of_eq_lt_iff_lt <| Ordering.isLT_iff_eq_lt.symm.trans h
+theorem of_isGE_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isGE ↔ ¬ x < y) : LawfulLTCmp cmp :=
+  .of_ne_lt_iff_not_lt <| Ordering.isGE_iff_ne_lt.symm.trans h
 
 end LawfulLTCmp
 
@@ -269,12 +264,12 @@ class LawfulGTCmp [LT α] (cmp : α → α → Ordering) : Prop where
   eq_gt_iff_gt : cmp x y = .gt ↔ y < x
 
 namespace LawfulGTCmp
+variable [LT α]
 
 attribute [simp] eq_gt_iff_gt
 
-section
-
-variable [LT α] {cmp : α → α → Ordering} [LawfulGTCmp cmp]
+section Lawful
+variable {cmp} [LawfulGTCmp (α := α) cmp]
 
 theorem ne_gt_iff_not_gt : cmp x y ≠ .gt ↔ ¬ y < x := by simp
 
@@ -289,18 +284,16 @@ theorem isLE_eq_false_iff : (cmp x y).isLE = false ↔ y < x := by simp
 theorem isLE_eq [DecidableLT α] : (cmp x y).isLE = !decide (y < x) :=
   match h : (cmp x y).isLE with | true | false => by simpa [Ordering.isLE_iff_ne_gt] using h
 
-end
+end Lawful
 
-theorem of_eq_gt_iff_gt [LT α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y = .gt ↔ y < x) : LawfulGTCmp cmp := ⟨h⟩
-theorem of_ne_gt_iff_not_gt [LT α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y ≠ .gt ↔ ¬ y < x) : LawfulGTCmp cmp := .of_eq_gt_iff_gt <|
-  Classical.not_not.symm.trans ((not_congr h).trans Classical.not_not)
+theorem of_eq_gt_iff_gt {cmp} (h : ∀ {x y : α}, cmp x y = .gt ↔ y < x) : LawfulGTCmp cmp := ⟨h⟩
+theorem of_ne_gt_iff_not_gt {cmp} (h : ∀ {x y : α}, cmp x y ≠ .gt ↔ ¬ y < x) : LawfulGTCmp cmp :=
+  .of_eq_gt_iff_gt <| Classical.not_not.symm.trans ((not_congr h).trans Classical.not_not)
 
-theorem of_isGT_iff [LT α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isGT ↔ y < x) :
-    LawfulGTCmp cmp := .of_eq_gt_iff_gt <| Ordering.isGT_iff_eq_gt.symm.trans h
-theorem of_isLE_iff [LT α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isLE ↔ ¬ y < x) :
-    LawfulGTCmp cmp := .of_ne_gt_iff_not_gt <| Ordering.isLE_iff_ne_gt.symm.trans h
+theorem of_isGT_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isGT ↔ y < x) : LawfulGTCmp cmp :=
+  .of_eq_gt_iff_gt <| Ordering.isGT_iff_eq_gt.symm.trans h
+theorem of_isLE_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isLE ↔ ¬ y < x) : LawfulGTCmp cmp :=
+  .of_ne_gt_iff_not_gt <| Ordering.isLE_iff_ne_gt.symm.trans h
 
 end LawfulGTCmp
 
@@ -315,12 +308,12 @@ class LawfulLECmp [LE α] (cmp : α → α → Ordering) : Prop where
   isLE_iff_le : (cmp x y).isLE ↔ x ≤ y
 
 namespace LawfulLECmp
+variable [LE α]
 
 attribute [simp] isLE_iff_le
 
-section
-
-variable [LE α] {cmp : α → α → Ordering} [LawfulLECmp cmp]
+section Lawful
+variable {cmp} [LawfulLECmp (α := α) cmp]
 
 @[simp↓] theorem ne_gt_iff_le : cmp x y ≠ .gt ↔ x ≤ y :=
   Ordering.isLE_iff_ne_gt.symm.trans isLE_iff_le
@@ -336,17 +329,15 @@ theorem isGT_eq [DecidableLE α] : (cmp x y).isGT = !decide (x ≤ y) :=
 @[simp] theorem isLE_eq [DecidableLE α] : (cmp x y).isLE = decide (x ≤ y) :=
   match h : (cmp x y).isLE with | true | false => by simpa [eq_gt_iff_not_le] using h
 
-end
+end Lawful
 
-theorem of_isLE_iff [LE α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isLE ↔ x ≤ y) :
+theorem of_isLE_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isLE ↔ x ≤ y) :
     LawfulLECmp cmp := ⟨h⟩
-theorem of_ne_gt_iff_le [LE α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y ≠ .gt ↔ x ≤ y) : LawfulLECmp cmp :=
+theorem of_ne_gt_iff_le {cmp} (h : ∀ {x y : α}, cmp x y ≠ .gt ↔ x ≤ y) : LawfulLECmp cmp :=
   .of_isLE_iff <| Ordering.isLE_iff_ne_gt.trans h
-theorem of_eq_gt_iff_not_le [LE α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y = .gt ↔ ¬ x ≤ y) : LawfulLECmp cmp :=
+theorem of_eq_gt_iff_not_le {cmp} (h : ∀ {x y : α}, cmp x y = .gt ↔ ¬ x ≤ y) : LawfulLECmp cmp :=
   .of_ne_gt_iff_le <| (not_congr h).trans Classical.not_not
-theorem of_isGT_iff [LE α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isGT ↔ ¬ x ≤ y) :
+theorem of_isGT_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isGT ↔ ¬ x ≤ y) :
     LawfulLECmp cmp := .of_eq_gt_iff_not_le <| Ordering.isGT_iff_eq_gt.symm.trans h
 
 end LawfulLECmp
@@ -357,12 +348,12 @@ class LawfulGECmp [LE α] (cmp : α → α → Ordering) : Prop where
   isGE_iff_ge : (cmp x y).isGE ↔ y ≤ x
 
 namespace LawfulGECmp
+variable [LE α]
 
 attribute [simp] isGE_iff_ge
 
-section
-
-variable [LE α] {cmp : α → α → Ordering} [LawfulGECmp cmp]
+section Lawful
+variable {cmp} [LawfulGECmp (α := α) cmp]
 
 @[simp↓] theorem ne_lt_iff_le : cmp x y ≠ .lt ↔ y ≤ x :=
   Ordering.isGE_iff_ne_lt.symm.trans isGE_iff_ge
@@ -378,112 +369,105 @@ theorem isLT_eq [DecidableLE α] : (cmp x y).isLT = !decide (y ≤ x) :=
 @[simp] theorem isGE_eq [DecidableLE α] : (cmp x y).isGE = decide (y ≤ x) :=
   match h : (cmp x y).isGE with | true | false => by simpa [eq_lt_iff_not_ge] using h
 
-end
+end Lawful
 
-theorem of_isGE_iff [LE α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isGE ↔ y ≤ x) :
+theorem of_isGE_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isGE ↔ y ≤ x) :
     LawfulGECmp cmp := ⟨h⟩
-theorem of_ne_lt_iff_le [LE α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y ≠ .lt ↔ y ≤ x) : LawfulGECmp cmp :=
+theorem of_ne_lt_iff_le {cmp} (h : ∀ {x y : α}, cmp x y ≠ .lt ↔ y ≤ x) : LawfulGECmp cmp :=
   .of_isGE_iff <| Ordering.isGE_iff_ne_lt.trans h
-theorem of_eq_lt_iff_not_ge [LE α] {cmp : α → α → Ordering}
-    (h : ∀ {x y}, cmp x y = .lt ↔ ¬ y ≤ x) : LawfulGECmp cmp :=
+theorem of_eq_lt_iff_not_ge {cmp} (h : ∀ {x y : α}, cmp x y = .lt ↔ ¬ y ≤ x) : LawfulGECmp cmp :=
   .of_ne_lt_iff_le <| (not_congr h).trans Classical.not_not
-theorem of_isLT_iff [LE α] {cmp : α → α → Ordering} (h : ∀ {x y}, (cmp x y).isLT ↔ ¬ y ≤ x) :
+theorem of_isLT_iff {cmp} (h : ∀ {x y : α}, (cmp x y).isLT ↔ ¬ y ≤ x) :
     LawfulGECmp cmp := .of_eq_lt_iff_not_ge <| Ordering.isLT_iff_eq_lt.symm.trans h
 
 end LawfulGECmp
 
-/-! `LawfulOrderCmp` is a core definition, so its projections to the mixins are written by hand. -/
+/-! `LawfulOrderCmp` is a core definition, so its projections to the mixins, and its
+construction from them, are written by hand. -/
 
-instance LawfulOrderCmp.toLawfulLECmp [LE α] {cmp : α → α → Ordering} [LawfulOrderCmp cmp] :
+instance LawfulOrderCmp.toLawfulLECmp [LE α] {cmp} [LawfulOrderCmp (α := α) cmp] :
     LawfulLECmp cmp := .of_isLE_iff (@isLE_compare α ⟨cmp⟩ _ _)
 
-instance LawfulOrderCmp.toLawfulGECmp [LE α] {cmp : α → α → Ordering} [LawfulOrderCmp cmp] :
+instance LawfulOrderCmp.toLawfulGECmp [LE α] {cmp} [LawfulOrderCmp (α := α) cmp] :
     LawfulGECmp cmp := .of_isGE_iff (@isGE_compare α ⟨cmp⟩ _ _)
+
+theorem LawfulOrderCmp.of_le_of_ge [LE α] {cmp} [LawfulLECmp (α := α) cmp] [LawfulGECmp cmp] :
+    LawfulOrderCmp cmp :=
+  @LawfulOrderOrd.mk α ⟨cmp⟩ _
+    (fun _ _ => LawfulLECmp.isLE_iff_le)
+    (fun _ _ => LawfulGECmp.isGE_iff_ge)
 
 /-! ### Orientation: each mixin and `OrientedCmp` give the dual mixin -/
 
-instance LawfulLTCmp.toLawfulGTCmp [LT α] {cmp : α → α → Ordering} [LawfulLTCmp cmp]
+instance LawfulLTCmp.toLawfulGTCmp [LT α] {cmp} [LawfulLTCmp (α := α) cmp]
     [OrientedCmp cmp] : LawfulGTCmp cmp :=
   .of_eq_gt_iff_gt <| OrientedCmp.gt_iff_lt.trans LawfulLTCmp.eq_lt_iff_lt
 
-instance LawfulGTCmp.toLawfulLTCmp [LT α] {cmp : α → α → Ordering} [LawfulGTCmp cmp]
+instance LawfulGTCmp.toLawfulLTCmp [LT α] {cmp} [LawfulGTCmp (α := α) cmp]
     [OrientedCmp cmp] : LawfulLTCmp cmp :=
   .of_eq_lt_iff_lt <| OrientedCmp.gt_iff_lt.symm.trans LawfulGTCmp.eq_gt_iff_gt
 
-instance LawfulLECmp.toLawfulGECmp [LE α] {cmp : α → α → Ordering} [LawfulLECmp cmp]
+instance LawfulLECmp.toLawfulGECmp [LE α] {cmp} [LawfulLECmp (α := α) cmp]
     [OrientedCmp cmp] : LawfulGECmp cmp :=
   .of_eq_lt_iff_not_ge <| OrientedCmp.gt_iff_lt.symm.trans LawfulLECmp.eq_gt_iff_not_le
 
-instance LawfulGECmp.toLawfulLECmp [LE α] {cmp : α → α → Ordering} [LawfulGECmp cmp]
+instance LawfulGECmp.toLawfulLECmp [LE α] {cmp} [LawfulGECmp (α := α) cmp]
     [OrientedCmp cmp] : LawfulLECmp cmp :=
   .of_eq_gt_iff_not_le <| OrientedCmp.gt_iff_lt.trans LawfulGECmp.eq_lt_iff_not_ge
 
-@[deprecated LawfulGTCmp.eq_gt_iff_gt +typeChanged (since := "2026-12-15")]
-theorem LawfulLTCmp.eq_gt_iff_gt [LT α] {cmp : α → α → Ordering} [LawfulLTCmp cmp]
-    [OrientedCmp cmp] {x y : α} : cmp x y = .gt ↔ y < x := LawfulGTCmp.eq_gt_iff_gt
-
-@[deprecated LawfulGECmp.isGE_iff_ge +typeChanged (since := "2026-12-15")]
-theorem LawfulLECmp.isGE_iff_ge [LE α] {cmp : α → α → Ordering} [LawfulLECmp cmp]
-    [OrientedCmp cmp] {x y : α} : (cmp x y).isGE ↔ y ≤ x := LawfulGECmp.isGE_iff_ge
-
-@[deprecated LawfulGECmp.ne_lt_iff_le +typeChanged (since := "2026-12-15")]
-theorem LawfulLECmp.ne_lt_iff_ge [LE α] {cmp : α → α → Ordering} [LawfulLECmp cmp]
-    [OrientedCmp cmp] {x y : α} : cmp x y ≠ .lt ↔ y ≤ x := LawfulGECmp.ne_lt_iff_le
-
 /-! ### Two mixins with different values determine the third -/
 
-theorem LawfulLTCmp.eq_eq_iff_not_lt_and_not_gt [LT α] {cmp : α → α → Ordering}
-    [LawfulLTCmp cmp] [LawfulGTCmp cmp] {x y : α} : cmp x y = .eq ↔ ¬ x < y ∧ ¬ y < x :=
+theorem LawfulLTCmp.eq_eq_iff_not_lt_and_not_gt [LT α] {cmp} [LawfulLTCmp (α := α) cmp]
+    [LawfulGTCmp cmp] {x y : α} : cmp x y = .eq ↔ ¬ x < y ∧ ¬ y < x :=
   Ordering.eq_eq_iff_ne_lt_and_ne_gt.trans <|
     and_congr LawfulLTCmp.ne_lt_iff_not_lt LawfulGTCmp.ne_gt_iff_not_gt
 
 alias LawfulGTCmp.eq_eq_iff_not_lt_and_not_gt := LawfulLTCmp.eq_eq_iff_not_lt_and_not_gt
 
-theorem LawfulLECmp.eq_eq_iff_le_and_le [LE α] {cmp : α → α → Ordering}
-    [LawfulLECmp cmp] [LawfulGECmp cmp] {x y : α} : cmp x y = .eq ↔ x ≤ y ∧ y ≤ x :=
+theorem LawfulLECmp.eq_eq_iff_le_and_le [LE α] {cmp} [LawfulLECmp (α := α) cmp]
+    [LawfulGECmp cmp] {x y : α} : cmp x y = .eq ↔ x ≤ y ∧ y ≤ x :=
   Ordering.eq_eq_iff_ne_lt_and_ne_gt.trans <|
     and_comm.trans <| and_congr LawfulLECmp.ne_gt_iff_le LawfulGECmp.ne_lt_iff_le
 
 alias LawfulGECmp.eq_eq_iff_le_and_le := LawfulLECmp.eq_eq_iff_le_and_le
 
-theorem LawfulLTCmp.eq_gt_iff_not_lt_and_ne [LT α] {cmp : α → α → Ordering} [LawfulLTCmp cmp]
+theorem LawfulLTCmp.eq_gt_iff_not_lt_and_ne [LT α] {cmp} [LawfulLTCmp (α := α) cmp]
     [LawfulEqCmp cmp] {x y : α} : cmp x y = .gt ↔ ¬ x < y ∧ x ≠ y :=
   Ordering.eq_gt_iff_ne_lt_and_ne_eq.trans <|
     and_congr LawfulLTCmp.ne_lt_iff_not_lt LawfulEqCmp.ne_iff_ne
 
 alias LawfulEqCmp.eq_gt_iff_not_lt_and_ne := LawfulLTCmp.eq_gt_iff_not_lt_and_ne
 
-theorem LawfulGTCmp.eq_lt_iff_not_gt_and_ne [LT α] {cmp : α → α → Ordering} [LawfulGTCmp cmp]
+theorem LawfulGTCmp.eq_lt_iff_not_gt_and_ne [LT α] {cmp} [LawfulGTCmp (α := α) cmp]
     [LawfulEqCmp cmp] {x y : α} : cmp x y = .lt ↔ ¬ y < x ∧ x ≠ y :=
   Ordering.eq_lt_iff_ne_gt_and_ne_eq.trans <|
     and_congr LawfulGTCmp.ne_gt_iff_not_gt LawfulEqCmp.ne_iff_ne
 
 alias LawfulEqCmp.eq_lt_iff_not_gt_and_ne := LawfulGTCmp.eq_lt_iff_not_gt_and_ne
 
-theorem LawfulLECmp.eq_lt_iff_le_and_ne [LE α] {cmp : α → α → Ordering} [LawfulLECmp cmp]
+theorem LawfulLECmp.eq_lt_iff_le_and_ne [LE α] {cmp} [LawfulLECmp (α := α) cmp]
     [LawfulEqCmp cmp] {x y : α} : cmp x y = .lt ↔ x ≤ y ∧ x ≠ y :=
   Ordering.eq_lt_iff_ne_gt_and_ne_eq.trans <|
     and_congr LawfulLECmp.ne_gt_iff_le LawfulEqCmp.ne_iff_ne
 
 alias LawfulEqCmp.eq_lt_iff_le_and_ne := LawfulLECmp.eq_lt_iff_le_and_ne
 
-theorem LawfulGECmp.eq_gt_iff_ge_and_ne [LE α] {cmp : α → α → Ordering} [LawfulGECmp cmp]
+theorem LawfulGECmp.eq_gt_iff_ge_and_ne [LE α] {cmp} [LawfulGECmp (α := α) cmp]
     [LawfulEqCmp cmp] {x y : α} : cmp x y = .gt ↔ y ≤ x ∧ x ≠ y :=
   Ordering.eq_gt_iff_ne_lt_and_ne_eq.trans <|
     and_congr LawfulGECmp.ne_lt_iff_le LawfulEqCmp.ne_iff_ne
 
 alias LawfulEqCmp.eq_gt_iff_ge_and_ne := LawfulGECmp.eq_gt_iff_ge_and_ne
 
-theorem LawfulLTCmp.eq_eq_iff_not_lt_and_le [LT α] [LE α] {cmp : α → α → Ordering}
-    [LawfulLTCmp cmp] [LawfulLECmp cmp] {x y : α} : cmp x y = .eq ↔ ¬ x < y ∧ x ≤ y :=
+theorem LawfulLTCmp.eq_eq_iff_not_lt_and_le [LT α] [LE α] {cmp} [LawfulLTCmp (α := α) cmp]
+    [LawfulLECmp cmp] {x y : α} : cmp x y = .eq ↔ ¬ x < y ∧ x ≤ y :=
   Ordering.eq_eq_iff_ne_lt_and_ne_gt.trans <|
     and_congr LawfulLTCmp.ne_lt_iff_not_lt LawfulLECmp.ne_gt_iff_le
 
 alias LawfulLECmp.eq_eq_iff_not_lt_and_le := LawfulLTCmp.eq_eq_iff_not_lt_and_le
 
-theorem LawfulGTCmp.eq_eq_iff_not_gt_and_ge [LT α] [LE α] {cmp : α → α → Ordering}
-    [LawfulGTCmp cmp] [LawfulGECmp cmp] {x y : α} : cmp x y = .eq ↔ ¬ y < x ∧ y ≤ x :=
+theorem LawfulGTCmp.eq_eq_iff_not_gt_and_ge [LT α] [LE α] {cmp} [LawfulGTCmp (α := α) cmp]
+    [LawfulGECmp cmp] {x y : α} : cmp x y = .eq ↔ ¬ y < x ∧ y ≤ x :=
   Ordering.eq_eq_iff_ne_lt_and_ne_gt.trans <|
     and_comm.trans <| and_congr LawfulGTCmp.ne_gt_iff_not_gt LawfulGECmp.ne_lt_iff_le
 
@@ -493,7 +477,7 @@ alias LawfulGECmp.eq_eq_iff_not_gt_and_ge := LawfulGTCmp.eq_eq_iff_not_gt_and_ge
 
 section LawfulLTCmpGTCmp
 
-variable [LT α] {cmp : α → α → Ordering} [LawfulLTCmp cmp] [LawfulGTCmp cmp]
+variable [LT α] {cmp} [LawfulLTCmp (α := α) cmp] [LawfulGTCmp cmp]
 
 theorem OrientedCmp.of_lawfulLTCmp_lawfulGTCmp : OrientedCmp cmp where
   eq_swap {x y} := by simp [Ordering.eq_swap_iff_gt_iff_lt]
@@ -516,6 +500,9 @@ instance TransCmp.of_lawfulLTCmp_lawfulGTCmp_of_trans_not_lt
 
 end LawfulLTCmpGTCmp
 
+instance [LT α] {cmp} [LawfulStrictOrderCmp (α := α) cmp] : OrientedCmp cmp :=
+  .of_lawfulLTCmp_lawfulGTCmp
+
 theorem Irrefl.of_lawfulLTCmp_lawfulGTCmp [LT α] (cmp : α → α → Ordering)
     [LawfulLTCmp cmp] [LawfulGTCmp cmp] : Irrefl (α := α) (· < ·) where
   irrefl _ h := by
@@ -533,9 +520,6 @@ theorem Trichotomous.of_lawfulLTCmp_lawfulGTCmp_lawfulEqCmp [LT α] (cmp : α �
   trichotomous _ _ h h' :=
     LawfulEqCmp.eq_of_compare (cmp := cmp) (LawfulLTCmp.eq_eq_iff_not_lt_and_not_gt.mpr ⟨h, h'⟩)
 
-instance [LT α] {cmp : α → α → Ordering} [LawfulStrictOrderCmp cmp] : OrientedCmp cmp :=
-  .of_lawfulLTCmp_lawfulGTCmp
-
 /-! ### Consequences of `LawfulLECmp` and `LawfulGECmp` -/
 
 theorem Total.of_lawfulLECmp_lawfulGECmp [LE α] (cmp : α → α → Ordering)
@@ -546,28 +530,13 @@ theorem Total.of_lawfulLECmp_lawfulGECmp [LE α] (cmp : α → α → Ordering)
 
 section LawfulLECmpGECmp
 
-variable [LE α] {cmp : α → α → Ordering} [LawfulLECmp cmp] [LawfulGECmp cmp]
-
-theorem LawfulOrderCmp.of_le_of_ge : LawfulOrderCmp cmp :=
-  @LawfulOrderOrd.mk α ⟨cmp⟩ _
-    (fun _ _ => LawfulLECmp.isLE_iff_le)
-    (fun _ _ => LawfulGECmp.isGE_iff_ge)
+variable [LE α] {cmp} [LawfulLECmp (α := α) cmp] [LawfulGECmp cmp]
 
 theorem OrientedCmp.of_lawfulLECmp_lawfulGECmp : OrientedCmp cmp where
   eq_swap {x y} := by simp [Ordering.eq_swap_iff_ge_iff_le]
 
 theorem ReflCmp.of_lawfulLECmp_lawfulGECmp : ReflCmp cmp :=
   have := OrientedCmp.of_lawfulLECmp_lawfulGECmp (cmp := cmp); inferInstance
-
-instance LawfulLTCmp.of_lawfulLECmp_lawfulGECmp [LT α] [LawfulOrderLT α] : LawfulLTCmp cmp where
-  eq_lt_iff_lt :=
-    have := Total.of_lawfulLECmp_lawfulGECmp cmp
-    LawfulGECmp.eq_lt_iff_not_ge.trans Std.not_le
-
-instance LawfulGTCmp.of_lawfulLECmp_lawfulGECmp [LT α] [LawfulOrderLT α] : LawfulGTCmp cmp where
-  eq_gt_iff_gt :=
-    have := Total.of_lawfulLECmp_lawfulGECmp cmp
-    LawfulLECmp.eq_gt_iff_not_le.trans Std.not_le
 
 instance LawfulEqCmp.of_lawfulLECmp_lawfulGECmp_antisymm [Antisymm (α := α) (· ≤ ·)] :
     LawfulEqCmp cmp where
@@ -586,13 +555,8 @@ instance TransCmp.of_lawfulLECmp_lawfulGECmp_of_trans_le
 
 end LawfulLECmpGECmp
 
-theorem LawfulOrderLT.of_lawfulLTCmp_lawfulLECmp_lawfulGECmp [LT α] [LE α]
-    (cmp : α → α → Ordering) [LawfulLTCmp cmp] [LawfulLECmp cmp] [LawfulGECmp cmp] :
-    LawfulOrderLT α where
-  lt_iff x y := by
-    rw [← LawfulLTCmp.eq_lt_iff_lt (cmp := cmp), ← LawfulLECmp.ne_gt_iff_le (cmp := cmp),
-      ← LawfulGECmp.eq_lt_iff_not_ge (cmp := cmp)]
-    cases cmp x y <;> simp
+instance [LE α] {cmp} [LawfulOrderCmp (α := α) cmp] : OrientedCmp cmp :=
+  .of_lawfulLECmp_lawfulGECmp
 
 theorem Antisymm.of_lawfulLECmp_lawfulGECmp_lawfulEqCmp [LE α] (cmp : α → α → Ordering)
     [LawfulLECmp cmp] [LawfulGECmp cmp] [LawfulEqCmp cmp] : Antisymm (α := α) (· ≤ ·) where
@@ -619,22 +583,39 @@ theorem IsLinearOrder.of_lawfulLECmp_lawfulGECmp_transCmp_lawfulEqCmp [LE α]
   { IsLinearPreorder.of_lawfulLECmp_lawfulGECmp_transCmp cmp with
     le_antisymm := (Antisymm.of_lawfulLECmp_lawfulGECmp_lawfulEqCmp cmp).antisymm }
 
-instance [LE α] {cmp : α → α → Ordering} [LawfulOrderCmp cmp] : OrientedCmp cmp :=
-  .of_lawfulLECmp_lawfulGECmp
+/-! ### Relating the strict and non-strict mixins -/
+
+instance LawfulLTCmp.of_lawfulLECmp_lawfulGECmp [LE α] {cmp} [LawfulLECmp (α := α) cmp]
+    [LawfulGECmp cmp] [LT α] [LawfulOrderLT α] : LawfulLTCmp cmp where
+  eq_lt_iff_lt :=
+    have := Total.of_lawfulLECmp_lawfulGECmp cmp
+    LawfulGECmp.eq_lt_iff_not_ge.trans Std.not_le
+
+instance LawfulGTCmp.of_lawfulLECmp_lawfulGECmp [LE α] {cmp} [LawfulLECmp (α := α) cmp]
+    [LawfulGECmp cmp] [LT α] [LawfulOrderLT α] : LawfulGTCmp cmp where
+  eq_gt_iff_gt :=
+    have := Total.of_lawfulLECmp_lawfulGECmp cmp
+    LawfulLECmp.eq_gt_iff_not_le.trans Std.not_le
 
 instance LawfulStrictOrderCmp.of_lawfulOrderCmp_lawfulOrderLT [LT α] [LE α]
-    {cmp : α → α → Ordering} [LawfulOrderCmp cmp] [LawfulOrderLT α] :
+    {cmp} [LawfulOrderCmp (α := α) cmp] [LawfulOrderLT α] :
     LawfulStrictOrderCmp cmp := .of_lt_of_gt
 
-/-! ### One mixin with `LawfulOrderLT` and `Total` gives the other side -/
-
 theorem LawfulLECmp.of_lawfulGTCmp_of_lawfulOrderLT_of_total [LT α] [LE α]
-    {cmp : α → α → Ordering} [LawfulGTCmp cmp] [LawfulOrderLT α] [Total (α := α) (· ≤ ·)] :
+    {cmp} [LawfulGTCmp (α := α) cmp] [LawfulOrderLT α] [Total (α := α) (· ≤ ·)] :
     LawfulLECmp cmp := .of_eq_gt_iff_not_le <| LawfulGTCmp.eq_gt_iff_gt.trans Std.not_le.symm
 
 theorem LawfulGECmp.of_lawfulLTCmp_of_lawfulOrderLT_of_total [LT α] [LE α]
-    {cmp : α → α → Ordering} [LawfulLTCmp cmp] [LawfulOrderLT α] [Total (α := α) (· ≤ ·)] :
+    {cmp} [LawfulLTCmp (α := α) cmp] [LawfulOrderLT α] [Total (α := α) (· ≤ ·)] :
     LawfulGECmp cmp := .of_eq_lt_iff_not_ge <| LawfulLTCmp.eq_lt_iff_lt.trans Std.not_le.symm
+
+theorem LawfulOrderLT.of_lawfulLTCmp_lawfulLECmp_lawfulGECmp [LT α] [LE α]
+    (cmp : α → α → Ordering) [LawfulLTCmp cmp] [LawfulLECmp cmp] [LawfulGECmp cmp] :
+    LawfulOrderLT α where
+  lt_iff x y := by
+    rw [← LawfulLTCmp.eq_lt_iff_lt (cmp := cmp), ← LawfulLECmp.ne_gt_iff_le (cmp := cmp),
+      ← LawfulGECmp.eq_lt_iff_not_ge (cmp := cmp)]
+    cases cmp x y <;> simp
 
 /-! ### `Ord` versions -/
 
@@ -693,50 +674,13 @@ theorem TransCmp.compareOfLessAndEq_of_trans_of_asymm_of_trichotomous [LT α] [D
     lt_iff_not_gt_and_ne.trans (and_congr_right fun _ => ne_comm)
 
 theorem LawfulLTCmp.eq_compareOfLessAndEq
-    [LT α] [DecidableEq α] [LawfulEqCmp cmp] [LawfulLTCmp cmp]
+    [LT α] [DecidableEq α] {cmp} [LawfulEqCmp (α := α) cmp] [LawfulLTCmp cmp]
     (x y : α) [Decidable (x < y)] : cmp x y = compareOfLessAndEq x y := by
   simp only [compareOfLessAndEq, apply_ite (cmp x y = ·), LawfulLTCmp.eq_lt_iff_lt,
     LawfulEqCmp.eq_eq_iff_eq, LawfulLTCmp.eq_gt_iff_not_lt_and_ne, ite_self_left]
   exact And.intro
 
 alias LawfulEqCmp.eq_compareOfLessAndEq := LawfulLTCmp.eq_compareOfLessAndEq
-
-/-! ### Deprecated bundles -/
-
-/-- `LawfulBCmp cmp` asserts that the `LE`, `LT`, `BEq` are all coherent with each other
-and with `cmp`, describing a strict weak order (a linear order except for antisymmetry). -/
-@[deprecated "use `LawfulOrderCmp`, `IsLinearPreorder`, `LawfulOrderLT` and `LawfulOrderBEq`"
-  (since := "2026-12-15")]
-class LawfulBCmp [LE α] [LT α] [BEq α] (cmp : α → α → Ordering) : Prop extends
-  TransCmp cmp, LawfulBEqCmp cmp, LawfulLTCmp cmp, LawfulLECmp cmp
-
-/-- Class for types where the ordering function is compatible with the `LE`, `LT` and `BEq`. -/
-@[deprecated "use `LawfulOrderOrd`, `IsLinearPreorder`, `LawfulOrderLT` and `LawfulOrderBEq`"
-  (since := "2026-12-15")]
-abbrev LawfulBOrd (α) [LE α] [LT α] [BEq α] [Ord α] := LawfulBCmp (α := α) compare
-
-/-- `LawfulCmp cmp` asserts that the `LE`, `LT`, `Eq` are all coherent with each other
-and with `cmp`, describing a linear order. -/
-@[deprecated "use `LawfulOrderCmp`, `IsLinearOrder` and `LawfulOrderLT`"
-  (since := "2026-12-15")]
-class LawfulCmp [LE α] [LT α] (cmp : α → α → Ordering) : Prop extends
-  TransCmp cmp, LawfulEqCmp cmp, LawfulLTCmp cmp, LawfulLECmp cmp
-
-/-- Class for types where the ordering function is compatible with the `LE`, `LT` and `Eq`. -/
-@[deprecated "use `LawfulOrderOrd`, `IsLinearOrder` and `LawfulOrderLT`"
-  (since := "2026-12-15")]
-abbrev LawfulOrd (α) [LE α] [LT α] [Ord α] := LawfulCmp (α := α) compare
-
-@[deprecated "use `LawfulOrderCmp`, `IsLinearOrder` and `LawfulOrderLT`" (since := "2026-12-15")]
-theorem LawfulCmp.of_transCmp_lawfulEqCmp_lawfulLTCmp_lawfulLECmp [LE α] [LT α]
-    {cmp : α → α → Ordering} [TransCmp cmp] [LawfulEqCmp cmp] [LawfulLTCmp cmp]
-    [LawfulLECmp cmp] : LawfulCmp cmp := LawfulCmp.mk
-
-@[deprecated "use `LawfulOrderCmp`, `IsLinearPreorder`, `LawfulOrderLT` and `LawfulOrderBEq`"
-  (since := "2026-12-15")]
-theorem LawfulBCmp.of_transCmp_lawfulBEqCmp_lawfulLTCmp_lawfulLECmp [LE α] [LT α] [BEq α]
-    {cmp : α → α → Ordering} [TransCmp cmp] [LawfulBEqCmp cmp] [LawfulLTCmp cmp]
-    [LawfulLECmp cmp] : LawfulBCmp cmp := LawfulBCmp.mk
 
 /-! ### Miscellaneous instances -/
 
@@ -781,6 +725,57 @@ theorem OrientedOrd.instOrdLex' (ord₁ ord₂ : Ord α) [@OrientedOrd _ ord₁]
 theorem TransOrd.instOrdLex' (ord₁ ord₂ : Ord α) [@TransOrd _ ord₁] [@TransOrd _ ord₂] :
     @TransOrd _ (ord₁.lex' ord₂) :=
   inferInstanceAs (TransCmp (compareLex ord₁.compare ord₂.compare))
+
+/-! ### Deprecated bundles -/
+
+/-- `LawfulBCmp cmp` asserts that the `LE`, `LT`, `BEq` are all coherent with each other
+and with `cmp`, describing a strict weak order (a linear order except for antisymmetry). -/
+@[deprecated "use `LawfulOrderCmp`, `IsLinearPreorder`, `LawfulOrderLT` and `LawfulOrderBEq`"
+  (since := "2026-12-15")]
+class LawfulBCmp [LE α] [LT α] [BEq α] (cmp : α → α → Ordering) : Prop extends
+  TransCmp cmp, LawfulBEqCmp cmp, LawfulLTCmp cmp, LawfulLECmp cmp
+
+/-- Class for types where the ordering function is compatible with the `LE`, `LT` and `BEq`. -/
+@[deprecated "use `LawfulOrderOrd`, `IsLinearPreorder`, `LawfulOrderLT` and `LawfulOrderBEq`"
+  (since := "2026-12-15")]
+abbrev LawfulBOrd (α) [LE α] [LT α] [BEq α] [Ord α] := LawfulBCmp (α := α) compare
+
+/-- `LawfulCmp cmp` asserts that the `LE`, `LT`, `Eq` are all coherent with each other
+and with `cmp`, describing a linear order. -/
+@[deprecated "use `LawfulOrderCmp`, `IsLinearOrder` and `LawfulOrderLT`"
+  (since := "2026-12-15")]
+class LawfulCmp [LE α] [LT α] (cmp : α → α → Ordering) : Prop extends
+  TransCmp cmp, LawfulEqCmp cmp, LawfulLTCmp cmp, LawfulLECmp cmp
+
+/-- Class for types where the ordering function is compatible with the `LE`, `LT` and `Eq`. -/
+@[deprecated "use `LawfulOrderOrd`, `IsLinearOrder` and `LawfulOrderLT`"
+  (since := "2026-12-15")]
+abbrev LawfulOrd (α) [LE α] [LT α] [Ord α] := LawfulCmp (α := α) compare
+
+@[deprecated "use `LawfulOrderCmp`, `IsLinearOrder` and `LawfulOrderLT`" (since := "2026-12-15")]
+theorem LawfulCmp.of_transCmp_lawfulEqCmp_lawfulLTCmp_lawfulLECmp [LE α] [LT α]
+    {cmp} [TransCmp (α := α) cmp] [LawfulEqCmp cmp] [LawfulLTCmp cmp]
+    [LawfulLECmp cmp] : LawfulCmp cmp := LawfulCmp.mk
+
+@[deprecated "use `LawfulOrderCmp`, `IsLinearPreorder`, `LawfulOrderLT` and `LawfulOrderBEq`"
+  (since := "2026-12-15")]
+theorem LawfulBCmp.of_transCmp_lawfulBEqCmp_lawfulLTCmp_lawfulLECmp [LE α] [LT α] [BEq α]
+    {cmp} [TransCmp (α := α) cmp] [LawfulBEqCmp cmp] [LawfulLTCmp cmp]
+    [LawfulLECmp cmp] : LawfulBCmp cmp := LawfulBCmp.mk
+
+/-! ### Deprecated mixin lemmas -/
+
+@[deprecated LawfulGTCmp.eq_gt_iff_gt +typeChanged (since := "2026-12-15")]
+theorem LawfulLTCmp.eq_gt_iff_gt [LT α] {cmp} [LawfulLTCmp (α := α) cmp]
+    [OrientedCmp cmp] {x y : α} : cmp x y = .gt ↔ y < x := LawfulGTCmp.eq_gt_iff_gt
+
+@[deprecated LawfulGECmp.isGE_iff_ge +typeChanged (since := "2026-12-15")]
+theorem LawfulLECmp.isGE_iff_ge [LE α] {cmp} [LawfulLECmp (α := α) cmp]
+    [OrientedCmp cmp] {x y : α} : (cmp x y).isGE ↔ y ≤ x := LawfulGECmp.isGE_iff_ge
+
+@[deprecated LawfulGECmp.ne_lt_iff_le +typeChanged (since := "2026-12-15")]
+theorem LawfulLECmp.ne_lt_iff_ge [LE α] {cmp} [LawfulLECmp (α := α) cmp]
+    [OrientedCmp cmp] {x y : α} : cmp x y ≠ .lt ↔ y ≤ x := LawfulGECmp.ne_lt_iff_le
 
 /-! ### Deprecated `compareOfLessAndEq` factories -/
 
