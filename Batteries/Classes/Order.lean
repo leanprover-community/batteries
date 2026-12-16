@@ -500,108 +500,126 @@ theorem cmp_ne_gt_iff_not_ge_or_eq [LE α] {cmp} [LawfulGECmp (α := α) cmp]
 
 section LawfulLTCmpGTCmp
 
-variable [LT α] {cmp} [LawfulLTCmp (α := α) cmp] [LawfulGTCmp cmp]
+variable [LT α] (cmp) [LawfulLTCmp (α := α) cmp] [LawfulGTCmp cmp]
 
-instance OrientedCmp.of_lawfulLTCmp_lawfulGTCmp : OrientedCmp cmp where
+/- Not an instance: with core's `Std.instLawfulOrderOrd_ofOrd` it creates an instance loop.
+  If these mixins are upstreamed to core, consider revisiting that instance
+  and making this one an instance.-/
+theorem OrientedCmp.of_lawfulLTCmp_lawfulGTCmp : OrientedCmp cmp where
   eq_swap := by simp [Ordering.eq_swap_iff_eq_gt_iff_eq_lt]
 
-instance LawfulEqCmp.of_lawfulLTCmp_lawfulGTCmp_trichotomous [Trichotomous (α := α) (· < ·)] :
-    LawfulEqCmp cmp where eq_of_compare {x y} h :=
-  (cmp_eq_eq_iff_not_lt_and_not_gt.mp h).elim (Trichotomous.trichotomous x y)
+theorem LawfulEqCmp.of_lawfulLTCmp_lawfulGTCmp_trichotomous [Trichotomous (α := α) (· < ·)] :
+    LawfulEqCmp cmp :=
+  have := OrientedCmp.of_lawfulLTCmp_lawfulGTCmp cmp
+  { eq_of_compare {x y} h :=
+      (cmp_eq_eq_iff_not_lt_and_not_gt.mp h).elim (Trichotomous.trichotomous x y) }
 
-instance TransCmp.of_lawfulLTCmp_lawfulGTCmp_of_trans_not_lt
-    [Trans (α := α) (¬ · < ·) (¬ · < ·) (¬ · < ·)] : TransCmp cmp where
-  isLE_trans := by
-    simp only [LawfulGTCmp.isLE_iff_not_gt]
-    exact fun h h' => Trans.trans (r := (¬ · < ·)) (s := (¬ · < ·)) h' h
+theorem TransCmp.of_lawfulLTCmp_lawfulGTCmp_of_trans_not_lt
+    [Trans (α := α) (¬ · < ·) (¬ · < ·) (¬ · < ·)] : TransCmp cmp :=
+  have := OrientedCmp.of_lawfulLTCmp_lawfulGTCmp cmp
+  { isLE_trans := by
+      simp only [LawfulGTCmp.isLE_iff_not_gt]
+      exact fun h h' => Trans.trans (r := (¬ · < ·)) (s := (¬ · < ·)) h' h }
+
+include cmp in section
+
+theorem Irrefl.of_lawfulLTCmp_lawfulGTCmp : Irrefl (α := α) (· < ·) :=
+  have := OrientedCmp.of_lawfulLTCmp_lawfulGTCmp cmp
+  { irrefl _ := by simp [← LawfulLTCmp.eq_lt_iff_lt (cmp := cmp), ReflCmp.compare_self] }
+
+theorem Asymm.of_lawfulLTCmp_lawfulGTCmp : Asymm (α := α) (· < ·) :=
+  have := OrientedCmp.of_lawfulLTCmp_lawfulGTCmp cmp
+  { asymm _ _ := by
+      simp only [← LawfulLTCmp.eq_lt_iff_lt (cmp := cmp)]
+      exact OrientedCmp.not_lt_of_lt }
+
+theorem Trichotomous.of_lawfulLTCmp_lawfulGTCmp_lawfulEqCmp [LawfulEqCmp cmp] :
+    Trichotomous (α := α) (· < ·) :=
+  have := OrientedCmp.of_lawfulLTCmp_lawfulGTCmp cmp
+  { trichotomous _ _ h h' := by
+      rw [← LawfulEqCmp.eq_eq_iff_eq (cmp := cmp)]
+      exact cmp_eq_eq_iff_not_lt_and_not_gt.mpr ⟨h, h'⟩ }
+
+end
 
 end LawfulLTCmpGTCmp
-
-theorem Irrefl.of_lawfulLTCmp_lawfulGTCmp [LT α] (cmp : α → α → Ordering)
-    [LawfulLTCmp cmp] [LawfulGTCmp cmp] : Irrefl (α := α) (· < ·) where
-  irrefl _ := by simp [← LawfulLTCmp.eq_lt_iff_lt (cmp := cmp), ReflCmp.compare_self]
-
-theorem Asymm.of_lawfulLTCmp_lawfulGTCmp [LT α] (cmp : α → α → Ordering)
-    [LawfulLTCmp cmp] [LawfulGTCmp cmp] : Asymm (α := α) (· < ·) where
-  asymm _ _ := by
-    simp only [← LawfulLTCmp.eq_lt_iff_lt (cmp := cmp)]
-    exact OrientedCmp.not_lt_of_lt
-
-theorem Trichotomous.of_lawfulLTCmp_lawfulGTCmp_lawfulEqCmp [LT α] (cmp : α → α → Ordering)
-    [LawfulLTCmp cmp] [LawfulGTCmp cmp] [LawfulEqCmp cmp] : Trichotomous (α := α) (· < ·) where
-  trichotomous _ _ h h' := by
-    rw [← LawfulEqCmp.compare_eq_iff_eq (cmp := cmp)]
-    exact cmp_eq_eq_iff_not_lt_and_not_gt.mpr ⟨h, h'⟩
 
 /-! ### Consequences of `LawfulLECmp` and `LawfulGECmp` -/
 
 section LawfulLECmpGECmp
 
-variable [LE α] {cmp} [LawfulLECmp (α := α) cmp] [LawfulGECmp cmp]
+variable [LE α] (cmp) [LawfulLECmp (α := α) cmp] [LawfulGECmp cmp]
 
-include cmp in theorem Total.of_lawfulLECmp_lawfulGECmp : Total (α := α) (· ≤ ·) where
-  total x y := by
-    rw [← LawfulLECmp.isLE_iff_le (cmp := cmp), ← LawfulGECmp.isGE_iff_ge (cmp := cmp)]
-    exact Ordering.isLE_or_isGE
-
-instance OrientedCmp.of_lawfulLECmp_lawfulGECmp : OrientedCmp cmp where
+/- Not an instance: with core's `Std.instLawfulOrderOrd_ofOrd` it creates an instance loop.
+  If these mixins are upstreamed to core, consider revisiting that instance
+  and making this one an instance.-/
+theorem OrientedCmp.of_lawfulLECmp_lawfulGECmp : OrientedCmp cmp where
   eq_swap := by simp [Ordering.eq_swap_iff_isGE_iff_isLE]
 
-instance LawfulEqCmp.of_lawfulLECmp_lawfulGECmp_antisymm [Antisymm (α := α) (· ≤ ·)] :
-    LawfulEqCmp cmp where
-  eq_of_compare {x y} h := (cmp_eq_eq_iff_le_and_ge.mp h).elim (Antisymm.antisymm x y)
+theorem LawfulEqCmp.of_lawfulLECmp_lawfulGECmp_antisymm [Antisymm (α := α) (· ≤ ·)] :
+    LawfulEqCmp cmp :=
+  have := OrientedCmp.of_lawfulLECmp_lawfulGECmp cmp
+  { eq_of_compare {x y} h := (cmp_eq_eq_iff_le_and_ge.mp h).elim (Antisymm.antisymm x y) }
 
 instance LawfulBEqCmp.of_lawfulLECmp_lawfulGECmp [BEq α] [LawfulOrderBEq α] :
     LawfulBEqCmp cmp where
   compare_eq_iff_beq {x y} :=
     cmp_eq_eq_iff_le_and_ge.trans (LawfulOrderBEq.beq_iff_le_and_ge x y).symm
 
-instance TransCmp.of_lawfulLECmp_lawfulGECmp_of_trans_le
-    [Trans (α := α) (· ≤ ·) (· ≤ ·) (· ≤ ·)] : TransCmp cmp where
-  isLE_trans := by simp only [LawfulLECmp.isLE_iff_le]; exact Trans.trans
+theorem TransCmp.of_lawfulLECmp_lawfulGECmp_of_trans_le
+    [Trans (α := α) (· ≤ ·) (· ≤ ·) (· ≤ ·)] : TransCmp cmp :=
+  have := OrientedCmp.of_lawfulLECmp_lawfulGECmp cmp
+  { isLE_trans := by simp only [LawfulLECmp.isLE_iff_le]; exact Trans.trans }
 
-end LawfulLECmpGECmp
+include cmp in section
 
-theorem Antisymm.of_lawfulLECmp_lawfulGECmp_lawfulEqCmp [LE α] (cmp : α → α → Ordering)
-    [LawfulLECmp cmp] [LawfulGECmp cmp] [LawfulEqCmp cmp] : Antisymm (α := α) (· ≤ ·) where
+theorem Total.of_lawfulLECmp_lawfulGECmp : Total (α := α) (· ≤ ·) where
+  total x y := by
+    rw [← LawfulLECmp.isLE_iff_le (cmp := cmp), ← LawfulGECmp.isGE_iff_ge (cmp := cmp)]
+    exact Ordering.isLE_or_isGE
+
+theorem Antisymm.of_lawfulLECmp_lawfulGECmp_lawfulEqCmp [LawfulEqCmp cmp] :
+    Antisymm (α := α) (· ≤ ·) where
   antisymm _ _ h h' := by
-    rw [← LawfulEqCmp.compare_eq_iff_eq (cmp := cmp)]
+    rw [← LawfulEqCmp.eq_eq_iff_eq (cmp := cmp)]
     exact cmp_eq_eq_iff_le_and_ge.mpr ⟨h, h'⟩
 
-theorem LawfulOrderBEq.of_lawfulLECmp_lawfulGECmp_lawfulBEqCmp [LE α] [BEq α]
-    (cmp : α → α → Ordering) [LawfulLECmp cmp] [LawfulGECmp cmp] [LawfulBEqCmp cmp] :
+theorem LawfulOrderBEq.of_lawfulLECmp_lawfulGECmp_lawfulBEqCmp [BEq α] [LawfulBEqCmp cmp] :
     LawfulOrderBEq α where
   beq_iff_le_and_ge _ _ := by
-    rw [← LawfulBEqCmp.compare_eq_iff_beq (cmp := cmp), cmp_eq_eq_iff_le_and_ge]
+    rw [← LawfulBEqCmp.eq_eq_iff_beq (cmp := cmp), cmp_eq_eq_iff_le_and_ge]
 
-theorem IsLinearPreorder.of_lawfulLECmp_lawfulGECmp_transCmp [LE α] (cmp : α → α → Ordering)
-    [LawfulLECmp cmp] [LawfulGECmp cmp] [TransCmp cmp] : IsLinearPreorder α where
+theorem IsLinearPreorder.of_lawfulLECmp_lawfulGECmp_transCmp [TransCmp cmp] :
+    IsLinearPreorder α where
   le_refl _ := by
     simp only [← LawfulLECmp.isLE_iff_le (cmp := cmp)]
     exact Ordering.isLE_of_eq_eq ReflCmp.compare_self
   le_trans _ _ _ := by
     simp only [← LawfulLECmp.isLE_iff_le (cmp := cmp)]
     exact TransCmp.isLE_trans
-  le_total := (Total.of_lawfulLECmp_lawfulGECmp (cmp := cmp)).total
+  le_total := (Total.of_lawfulLECmp_lawfulGECmp cmp).total
 
-theorem IsLinearOrder.of_lawfulLECmp_lawfulGECmp_transCmp_lawfulEqCmp [LE α]
-    (cmp : α → α → Ordering) [LawfulLECmp cmp] [LawfulGECmp cmp] [TransCmp cmp]
+theorem IsLinearOrder.of_lawfulLECmp_lawfulGECmp_transCmp_lawfulEqCmp [TransCmp cmp]
     [LawfulEqCmp cmp] : IsLinearOrder α :=
   { IsLinearPreorder.of_lawfulLECmp_lawfulGECmp_transCmp cmp with
     le_antisymm := (Antisymm.of_lawfulLECmp_lawfulGECmp_lawfulEqCmp cmp).antisymm }
+
+end
+
+end LawfulLECmpGECmp
 
 /-! ### Relating the strict and non-strict mixins -/
 
 instance LawfulLTCmp.of_lawfulLECmp_lawfulGECmp [LE α] {cmp} [LawfulLECmp (α := α) cmp]
     [LawfulGECmp cmp] [LT α] [LawfulOrderLT α] : LawfulLTCmp cmp where
   eq_lt_iff_lt :=
-    have := Total.of_lawfulLECmp_lawfulGECmp (cmp := cmp)
+    have := Total.of_lawfulLECmp_lawfulGECmp cmp
     LawfulGECmp.eq_lt_iff_not_ge.trans Std.not_le
 
 instance LawfulGTCmp.of_lawfulLECmp_lawfulGECmp [LE α] {cmp} [LawfulLECmp (α := α) cmp]
     [LawfulGECmp cmp] [LT α] [LawfulOrderLT α] : LawfulGTCmp cmp where
   eq_gt_iff_gt :=
-    have := Total.of_lawfulLECmp_lawfulGECmp (cmp := cmp)
+    have := Total.of_lawfulLECmp_lawfulGECmp cmp
     LawfulLECmp.eq_gt_iff_not_le.trans Std.not_le
 
 instance LawfulStrictOrderCmp.of_lawfulOrderCmp_lawfulOrderLT [LT α] [LE α]

@@ -33,10 +33,12 @@ example : LawfulStrictOrderOrd Bool := inferInstance
 section
 variable {α : Type} {cmp : α → α → Ordering}
 
-example [LT α] [LawfulLTCmp cmp] [LawfulGTCmp cmp] : OrientedCmp cmp := inferInstance
-example [LE α] [LawfulLECmp cmp] [LawfulGECmp cmp] : OrientedCmp cmp := inferInstance
-example [LT α] [LawfulStrictOrderCmp cmp] : OrientedCmp cmp := inferInstance
-example [LE α] [LawfulOrderCmp cmp] : OrientedCmp cmp := inferInstance
+example [LT α] [LawfulLTCmp cmp] [LawfulGTCmp cmp] : OrientedCmp cmp :=
+  .of_lawfulLTCmp_lawfulGTCmp cmp
+example [LE α] [LawfulLECmp cmp] [LawfulGECmp cmp] : OrientedCmp cmp :=
+  .of_lawfulLECmp_lawfulGECmp cmp
+example [LT α] [LawfulStrictOrderCmp cmp] : OrientedCmp cmp := .of_lawfulLTCmp_lawfulGTCmp cmp
+example [LE α] [LawfulOrderCmp cmp] : OrientedCmp cmp := .of_lawfulLECmp_lawfulGECmp cmp
 
 example [LT α] [LawfulLTCmp cmp] [OrientedCmp cmp] : LawfulGTCmp cmp := inferInstance
 example [LT α] [LawfulGTCmp cmp] [OrientedCmp cmp] : LawfulLTCmp cmp := inferInstance
@@ -52,10 +54,10 @@ example [LT α] [LE α] [LawfulOrderCmp cmp] [LawfulOrderLT α] : LawfulStrictOr
   inferInstance
 
 example [LT α] [LawfulLTCmp cmp] [LawfulGTCmp cmp] [Trichotomous (α := α) (· < ·)] :
-    LawfulEqCmp cmp := inferInstance
+    LawfulEqCmp cmp := .of_lawfulLTCmp_lawfulGTCmp_trichotomous cmp
 
 example [LE α] [LawfulLECmp cmp] [LawfulGECmp cmp] [Trans (α := α) (· ≤ ·) (· ≤ ·) (· ≤ ·)] :
-    TransCmp cmp := inferInstance
+    TransCmp cmp := .of_lawfulLECmp_lawfulGECmp_of_trans_le cmp
 
 end
 
@@ -73,7 +75,7 @@ instance : LawfulGEOrd Wrap where isGE_iff_ge := Nat.isGE_compare
 instance : LawfulLTOrd Wrap where eq_lt_iff_lt := Nat.compare_eq_lt
 instance : LawfulGTOrd Wrap where eq_gt_iff_gt := Nat.compare_eq_gt
 
-example : OrientedOrd Wrap := inferInstance
+example : OrientedOrd Wrap := .of_lawfulLECmp_lawfulGECmp compare
 example : LawfulOrderOrd Wrap := .of_le_of_ge
 example : LawfulStrictOrderOrd Wrap := .of_lt_of_gt
 
@@ -120,3 +122,12 @@ example [LT α] [LawfulLTCmp cmp] [LawfulGTCmp cmp] :
   simp
 
 end
+
+namespace LEOfOrd
+
+def X := Nat deriving Ord, Std.TransOrd
+
+set_option synthInstance.maxHeartbeats 2000 in
+example : let := LE.ofOrd X; Std.LawfulOrderOrd X := by extract_lets; infer_instance
+
+end LEOfOrd
