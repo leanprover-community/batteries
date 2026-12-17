@@ -14,6 +14,9 @@ namespace Char
 theorem le_antisymm_iff {x y : Char} : x = y ↔ x ≤ y ∧ y ≤ x :=
   Char.ext_iff.trans UInt32.le_antisymm_iff
 
+@[deprecated "use `LawfulOrderOrd`, `IsLinearOrder` and `LawfulOrderLT`" (since := "2026-12-15")]
+instance : Std.LawfulOrd Char := .of_transCmp_lawfulEqCmp_lawfulLTCmp_lawfulLECmp
+
 @[simp] theorem toNat_ofNatAux {n : Nat} (h : n.isValidChar) : toNat (ofNatAux n h) = n := by
   simp [ofNatAux, toNat]
 
