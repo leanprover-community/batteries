@@ -98,7 +98,7 @@ theorem getLsb_ofFnBE (f : Fin n → Bool) (i) : (ofFnBE f).getLsb i = f i.rev :
   simp
 
 theorem getLsbD_ofFnBE (f : Fin n → Bool) (i) :
-    (ofFnBE f).getLsbD i = if h : i < n then f ⟨i, h⟩ else false := by
+    (ofFnBE f).getLsbD i = if h : i < n then f (Fin.rev ⟨i, h⟩) else false := by
   grind
 
 @[simp, grind =] theorem getMsb_ofFnBE (f : Fin n → Bool) (i) : (ofFnBE f).getMsb i = f i := by
