@@ -518,7 +518,7 @@ theorem isChain_iff_pairwise [Trans R R R] : IsChain R l ↔ Pairwise R l := by
     iff_self_and, and_imp]
   exact flip <| fun _ => flip (Trans.trans · <| · · ·)
 
-@[grind →] protected theorem IsChain.pairwise [Trans R R R] (c : IsChain R l) :
+@[grind .] protected theorem IsChain.pairwise [Trans R R R] (c : IsChain R l) :
     Pairwise R l := isChain_iff_pairwise.mp c
 
 theorem isChain_iff_getElem {l : List α} :
