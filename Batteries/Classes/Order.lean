@@ -118,16 +118,36 @@ theorem compareOfLessAndEq_eq_lt {x y : α} [LT α] [Decidable (x < y)] [Decidab
     compareOfLessAndEq x y = .lt ↔ x < y := by
   simp [compareOfLessAndEq, apply_ite (· = Ordering.lt)]
 
+theorem compareOfLessAndEq_ne_lt {x y : α} [LT α] [Decidable (x < y)] [DecidableEq α] :
+    compareOfLessAndEq x y ≠ .lt ↔ ¬ x < y := not_congr compareOfLessAndEq_eq_lt
+
+theorem compareOfLessAndEq_isGE {x y : α} [LT α] [Decidable (x < y)] [DecidableEq α] :
+    (compareOfLessAndEq x y).isGE ↔ ¬ x < y := by
+  simp [Ordering.isGE_iff_ne_lt, compareOfLessAndEq_ne_lt]
+
 theorem compareOfLessAndEq_eq_eq {x y : α} [LT α] [Decidable (x < y)] [DecidableEq α]
     [Std.Irrefl (α := α) (· < ·)] : compareOfLessAndEq x y = .eq ↔ x = y := by
   simp [compareOfLessAndEq, apply_ite (· = Ordering.eq)]
   exact Std.Irrefl.not_rel_of_eq
+
+theorem compareOfLessAndEq_ne_eq {x y : α} [LT α] [Decidable (x < y)] [DecidableEq α]
+    [Std.Irrefl (α := α) (· < ·)] : compareOfLessAndEq x y ≠ .eq ↔ x ≠ y :=
+  not_congr compareOfLessAndEq_eq_eq
 
 theorem compareOfLessAndEq_eq_gt {x y : α} [LT α] [Decidable (x < y)] [DecidableEq α]
     [Std.Asymm (α := α) (· < ·)] [Std.Trichotomous (α := α) (· < ·)] :
     compareOfLessAndEq x y = .gt ↔ y < x := by
   rw [Std.lt_iff_not_gt_and_ne, ne_comm]
   simp [compareOfLessAndEq, apply_ite (· = Ordering.gt)]
+
+theorem compareOfLessAndEq_ne_gt {x y : α} [LT α] [Decidable (x < y)] [DecidableEq α]
+    [Std.Asymm (α := α) (· < ·)] [Std.Trichotomous (α := α) (· < ·)] :
+    compareOfLessAndEq x y ≠ .gt ↔ ¬ y < x := not_congr compareOfLessAndEq_eq_gt
+
+theorem compareOfLessAndEq_isLE {x y : α} [LT α] [Decidable (x < y)] [DecidableEq α]
+    [Std.Asymm (α := α) (· < ·)] [Std.Trichotomous (α := α) (· < ·)] :
+    (compareOfLessAndEq x y).isLE ↔ ¬ y < x := by
+  simp [Ordering.isLE_iff_ne_gt, compareOfLessAndEq_ne_gt]
 
 end Batteries
 
@@ -678,21 +698,21 @@ instance : LawfulStrictOrderOrd Bool := .of_lawfulOrderOrd_lawfulOrderLT
 
 /-! ### `compareOfLessAndEq` -/
 
-theorem LawfulLTCmp.compareOfLessAndEq_of_lt [LT α] [DecidableLT α] [DecidableEq α] :
+instance LawfulLTCmp.compareOfLessAndEq_of_lt [LT α] [DecidableLT α] [DecidableEq α] :
     LawfulLTCmp (α := α) (compareOfLessAndEq · ·) :=
   .of_eq_lt_iff_lt Batteries.compareOfLessAndEq_eq_lt
 
-theorem LawfulEqCmp.compareOfLessAndEq_of_irrefl [LT α] [DecidableLT α] [DecidableEq α]
+instance LawfulEqCmp.compareOfLessAndEq_of_irrefl [LT α] [DecidableLT α] [DecidableEq α]
     [Irrefl (α := α) (· < ·)] :
     LawfulEqCmp (α := α) (compareOfLessAndEq · ·) :=
   .of_eq_eq_iff_eq Batteries.compareOfLessAndEq_eq_eq
 
-theorem LawfulGTCmp.compareOfLessAndEq_of_asymm_of_trichotomous [LT α] [DecidableLT α]
+instance LawfulGTCmp.compareOfLessAndEq_of_asymm_of_trichotomous [LT α] [DecidableLT α]
     [DecidableEq α] [Asymm (α := α) (· < ·)] [Trichotomous (α := α) (· < ·)] :
     LawfulGTCmp (α := α) (compareOfLessAndEq · ·) :=
   .of_eq_gt_iff_gt Batteries.compareOfLessAndEq_eq_gt
 
-theorem TransCmp.compareOfLessAndEq_of_trans_of_asymm_of_trichotomous [LT α] [DecidableLT α]
+instance TransCmp.compareOfLessAndEq_of_trans_of_asymm_of_trichotomous [LT α] [DecidableLT α]
     [DecidableEq α] [Trans (α := α) (· < ·) (· < ·) (· < ·)] [Asymm (α := α) (· < ·)]
     [Trichotomous (α := α) (· < ·)] : TransCmp (α := α) (compareOfLessAndEq · ·) :=
   TransOrd.compareOfLessAndEq_of_lt_trans_of_lt_iff Trans.trans fun _ _ =>
@@ -706,6 +726,15 @@ theorem LawfulLTCmp.eq_compareOfLessAndEq
   exact And.intro
 
 alias LawfulEqCmp.eq_compareOfLessAndEq := LawfulLTCmp.eq_compareOfLessAndEq
+
+instance LawfulGECmp.compareOfLessAndEq_of_total [LE α] [LT α] [LawfulOrderLT α] [DecidableEq α]
+    [DecidableLT α] [Total (α := α) (· ≤ ·)] : LawfulGECmp (α := α) (compareOfLessAndEq · ·) :=
+  .of_isGE_iff_ge <| Batteries.compareOfLessAndEq_isGE.trans Std.not_lt
+
+instance LawfulLECmp.compareOfLessAndEq_of_antisymm_of_total [LE α] [LT α] [LawfulOrderLT α]
+    [DecidableEq α] [DecidableLT α] [Antisymm fun (x1 x2 : α) => x1 ≤ x2] [Total (α := α) (· ≤ ·)] :
+    LawfulLECmp (α := α) (compareOfLessAndEq · ·) :=
+  .of_isLE_iff_le <| Batteries.compareOfLessAndEq_isLE.trans Std.not_lt
 
 /-! ### Miscellaneous instances -/
 
@@ -808,16 +837,15 @@ theorem LawfulLECmp.ne_lt_iff_ge [LE α] {cmp} [LawfulLECmp (α := α) cmp]
 theorem ReflCmp.compareOfLessAndEq_of_lt_irrefl [LT α] [DecidableLT α] [DecidableEq α]
     (lt_irrefl : ∀ x : α, ¬ x < x) :
     ReflCmp (α := α) (compareOfLessAndEq · ·) :=
-  have : Irrefl (α := α) (· < ·) := ⟨lt_irrefl⟩
-  LawfulEqCmp.compareOfLessAndEq_of_irrefl.toReflCmp
+  have : Irrefl (α := α) (· < ·) := ⟨by grind⟩
+  inferInstance
 
 @[deprecated LawfulEqCmp.compareOfLessAndEq_of_irrefl +typeChanged (since := "2026-12-15")]
 theorem LawfulBEqCmp.compareOfLessAndEq_of_lt_irrefl
     [LT α] [DecidableLT α] [DecidableEq α] [BEq α] [LawfulBEq α]
     (lt_irrefl : ∀ x : α, ¬x < x) :
     LawfulBEqCmp (α := α) (compareOfLessAndEq · ·) :=
-  have : Irrefl (α := α) (· < ·) := ⟨lt_irrefl⟩
-  have := LawfulEqCmp.compareOfLessAndEq_of_irrefl (α := α)
+  have : Irrefl (α := α) (· < ·) := ⟨by grind⟩
   inferInstance
 
 @[deprecated TransCmp.compareOfLessAndEq_of_trans_of_asymm_of_trichotomous +typeChanged
@@ -829,9 +857,9 @@ theorem TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
     (lt_antisymm : ∀ {x y : α}, ¬x < y → ¬y < x → x = y) :
     TransCmp (α := α) (compareOfLessAndEq · ·) :=
   have : Trans (α := α) (· < ·) (· < ·) (· < ·) := ⟨lt_trans⟩
-  have : Asymm (α := α) (· < ·) := ⟨fun _ _ h h' => lt_irrefl _ (lt_trans h h')⟩
-  have : Trichotomous (α := α) (· < ·) := ⟨fun _ _ => lt_antisymm⟩
-  .compareOfLessAndEq_of_trans_of_asymm_of_trichotomous
+  have : Asymm (α := α) (· < ·) := ⟨by grind⟩
+  have : Trichotomous (α := α) (· < ·) := ⟨by grind⟩
+  inferInstance
 
 @[deprecated TransCmp.compareOfLessAndEq_of_trans_of_asymm_of_trichotomous +typeChanged
   (since := "2026-12-15")]
@@ -842,8 +870,10 @@ theorem TransCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
     (not_lt : ∀ {x y : α}, ¬x < y → y ≤ x)
     (le_antisymm : ∀ {x y : α}, x ≤ y → y ≤ x → x = y) :
     TransCmp (α := α) (compareOfLessAndEq · ·) :=
-  .compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
-    lt_irrefl lt_trans fun xy yx => le_antisymm (not_lt yx) (not_lt xy)
+  have : Trans (α := α) (· < ·) (· < ·) (· < ·) := ⟨lt_trans⟩
+  have : Asymm (α := α) (· < ·) := ⟨by grind⟩
+  have : Trichotomous (α := α) (· < ·) := ⟨by grind⟩
+  inferInstance
 
 @[deprecated LawfulLTCmp.compareOfLessAndEq_of_lt +typeChanged (since := "2026-12-15")]
 theorem LawfulLTCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
@@ -851,8 +881,7 @@ theorem LawfulLTCmp.compareOfLessAndEq_of_irrefl_of_trans_of_antisymm
     (_lt_irrefl : ∀ x : α, ¬x < x)
     (_lt_trans : ∀ {x y z : α}, x < y → y < z → x < z)
     (_lt_antisymm : ∀ {x y : α}, ¬x < y → ¬y < x → x = y) :
-    LawfulLTCmp (α := α) (compareOfLessAndEq · ·) :=
-  .compareOfLessAndEq_of_lt
+    LawfulLTCmp (α := α) (compareOfLessAndEq · ·) := inferInstance
 
 @[deprecated LawfulLTCmp.compareOfLessAndEq_of_lt +typeChanged (since := "2026-12-15")]
 theorem LawfulLTCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
@@ -873,13 +902,10 @@ theorem LawfulLECmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
     (not_lt : ∀ {x y : α}, ¬x < y ↔ y ≤ x)
     (le_antisymm : ∀ {x y : α}, x ≤ y → y ≤ x → x = y) :
     LawfulLECmp (α := α) (compareOfLessAndEq · ·) :=
-  have : Asymm (α := α) (· < ·) := ⟨fun _ _ h h' => lt_irrefl _ (lt_trans h h')⟩
-  have : Trichotomous (α := α) (· < ·) :=
-    ⟨fun _ _ h h' => le_antisymm (not_lt.1 h') (not_lt.1 h)⟩
-  have := LawfulGTCmp.compareOfLessAndEq_of_asymm_of_trichotomous (α := α)
-  .of_eq_gt_iff_not_le fun {x y} =>
-    (LawfulGTCmp.eq_gt_iff_gt (cmp := (compareOfLessAndEq · ·))).trans <|
-      Classical.not_not.symm.trans (not_congr (not_lt (x := y) (y := x)))
+  have : Antisymm (α := α) (· ≤ ·) := ⟨by grind⟩
+  have : Total (α := α) (· ≤ ·) := ⟨by grind⟩
+  have : LawfulOrderLT α := ⟨by grind⟩
+  inferInstance
 
 @[deprecated "use the `compareOfLessAndEq` theorems for `LawfulLTCmp`, `LawfulGTCmp`, \
   `LawfulEqCmp` and `TransCmp`" (since := "2026-12-15")]
@@ -890,16 +916,10 @@ theorem LawfulCmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
     (not_lt : ∀ {x y : α}, ¬x < y ↔ y ≤ x)
     (le_antisymm : ∀ {x y : α}, x ≤ y → y ≤ x → x = y) :
     LawfulCmp (α := α) (compareOfLessAndEq · ·) :=
-  have : Irrefl (α := α) (· < ·) := ⟨lt_irrefl⟩
-  have : Asymm (α := α) (· < ·) := ⟨fun _ _ h h' => lt_irrefl _ (lt_trans h h')⟩
-  have : Trans (α := α) (· < ·) (· < ·) (· < ·) := ⟨lt_trans⟩
-  have : Trichotomous (α := α) (· < ·) :=
-    ⟨fun _ _ h h' => le_antisymm (not_lt.1 h') (not_lt.1 h)⟩
-  have := LawfulLTCmp.compareOfLessAndEq_of_lt (α := α)
-  have := LawfulEqCmp.compareOfLessAndEq_of_irrefl (α := α)
-  have := TransCmp.compareOfLessAndEq_of_trans_of_asymm_of_trichotomous (α := α)
-  have := LawfulLECmp.compareOfLessAndEq_of_irrefl_of_trans_of_not_lt_of_antisymm
-    lt_irrefl lt_trans not_lt le_antisymm
+  have : Antisymm (α := α) (· ≤ ·) := ⟨by grind⟩
+  have : Total (α := α) (· ≤ ·) := ⟨by grind⟩
+  have : Trans (α := α) (· < ·) (· < ·) (· < ·) := ⟨by grind⟩
+  have : LawfulOrderLT α := ⟨by grind⟩
   LawfulCmp.mk
 
 end Std
