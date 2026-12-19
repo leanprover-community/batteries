@@ -192,16 +192,16 @@ by repeatedly pulling the minimum element out of the heap.
 @[inline] def Heap.toList (le : α → α → Bool) (s : Heap α) : List α := (s.toArray le).toList
 
 /-- `O(n)`. Fold a monadic function over the tree structure to accumulate a value. -/
-@[specialize] def Heap.foldTreeM [Monad m] (nil : β) (join : α → β → β → m β) : Heap α → m β
+@[expose, specialize] def Heap.foldTreeM [Monad m] (nil : β) (join : α → β → β → m β) : Heap α → m β
   | .nil => pure nil
   | .node a c s => do join a (← c.foldTreeM nil join) (← s.foldTreeM nil join)
 
 /-- `O(n)`. Fold a function over the tree structure to accumulate a value. -/
-@[inline] def Heap.foldTree (nil : β) (join : α → β → β → β) (s : Heap α) : β :=
+@[expose, inline] def Heap.foldTree (nil : β) (join : α → β → β → β) (s : Heap α) : β :=
   Id.run <| s.foldTreeM nil join
 
 /-- `O(n)`. Convert the heap to a list in arbitrary order. -/
-def Heap.toListUnordered (s : Heap α) : List α :=
+@[expose] def Heap.toListUnordered (s : Heap α) : List α :=
   s.foldTree id (fun a c s l => a :: c (s l)) []
 
 /-- `O(n)`. Convert the heap to an array in arbitrary order. -/
@@ -273,6 +273,96 @@ theorem Heap.deleteMin_fst : ((s : Heap α).deleteMin le).map (·.1) = s.head? :
   match s with
   | .nil => rfl
   | .node _ _ _ => rfl
+
+/-- The fold underlying `Heap.toListUnordered` is a difference list. -/
+private theorem Heap.foldTree_toListUnordered_go (s : Heap α) (l : List α) :
+    s.foldTree id (fun a c s l => a :: c (s l)) l = s.toListUnordered ++ l := by
+  induction s generalizing l with
+  | nil => rfl
+  | node a c s ihc ihs =>
+    show a :: (c.foldTree id _) ((s.foldTree id _) l)
+      = (a :: (c.foldTree id _) ((s.foldTree id _) [])) ++ l
+    simp only [ihc, ihs]
+    simp [List.append_assoc]
+
+@[simp] theorem Heap.toListUnordered_nil : (.nil : Heap α).toListUnordered = [] := rfl
+
+theorem Heap.toListUnordered_node (a : α) (c s : Heap α) :
+    (Heap.node a c s).toListUnordered = a :: (c.toListUnordered ++ s.toListUnordered) := by
+  show a :: (c.foldTree id _) ((s.foldTree id _) []) = _
+  simp only [Heap.foldTree_toListUnordered_go]
+  simp [List.append_nil]
+
+theorem Heap.length_toListUnordered : ∀ s : Heap α, s.toListUnordered.length = s.size := by
+  intro s
+  induction s with
+  | nil => rfl
+  | node a c s ihc ihs => simp +arith [toListUnordered_node, size, ihc, ihs]
+
+/-- The contents of `merge` on two trees (siblings are discarded by `merge`). -/
+theorem Heap.toListUnordered_merge_node (le) (a₁ : α) (c₁ s₁ : Heap α) (a₂ : α) (c₂ s₂ : Heap α) :
+    List.Perm (merge le (.node a₁ c₁ s₁) (.node a₂ c₂ s₂)).toListUnordered
+      (a₁ :: (c₁.toListUnordered ++ a₂ :: c₂.toListUnordered)) := by
+  unfold merge; dsimp; split <;>
+    simp only [toListUnordered_node, toListUnordered_nil, List.append_nil]
+  · exact List.Perm.cons _ ((List.Perm.cons _ List.perm_append_comm).trans
+      List.perm_middle.symm)
+  · exact (List.Perm.swap ..).trans (List.Perm.cons _ List.perm_middle.symm)
+
+/-- The contents of `merge` on two heaps: the union of the contents. -/
+theorem Heap.toListUnordered_merge (le) {s₁ s₂ : Heap α} (h₁ : s₁.NoSibling) (h₂ : s₂.NoSibling) :
+    List.Perm (merge le s₁ s₂).toListUnordered (s₁.toListUnordered ++ s₂.toListUnordered) := by
+  match h₁, h₂ with
+  | .nil, .nil | .nil, .node _ _ | .node _ _, .nil =>
+    simp [merge, toListUnordered_nil, toListUnordered_node]
+  | .node _ _, .node _ _ =>
+    refine (toListUnordered_merge_node ..).trans ?_
+    simp [toListUnordered_node, toListUnordered_nil]
+
+/-- The contents of `combine`: pair-wise merging preserves the elements. -/
+theorem Heap.toListUnordered_combine (le) (s : Heap α) :
+    List.Perm (combine le s).toListUnordered s.toListUnordered := by
+  unfold combine; split
+  · rename_i a₁ c₁ a₂ c₂ s
+    refine ((toListUnordered_merge le (noSibling_merge _ _ _) (noSibling_combine _ _)).trans
+      ((List.Perm.append_left _ (toListUnordered_combine le s)).trans
+        ((List.Perm.append_right _ (toListUnordered_merge_node ..)).trans ?_)))
+    rw [toListUnordered_node, toListUnordered_node]
+    simp [List.append_assoc]
+  · exact .refl _
+
+/-- The contents of `deleteMin`: the result's elements are the head plus the tail's elements. -/
+theorem Heap.toListUnordered_deleteMin {s : Heap α} (h : s.NoSibling)
+    (eq : s.deleteMin le = some (a, s')) :
+    List.Perm s.toListUnordered (a :: s'.toListUnordered) := by
+  cases h with
+  | nil => cases eq
+  | node a c =>
+    cases eq
+    simp only [toListUnordered_node, toListUnordered_nil, List.append_nil]
+    exact List.Perm.cons _ (toListUnordered_combine le c).symm
+
+/-- A well-formed heap has at most one tree. -/
+theorem Heap.WF.noSibling {s : Heap α} : s.WF le → s.NoSibling
+  | .nil => .nil
+  | .node _ => .node _ _
+
+/-- In a well-formed heap with bound `a`, every element is `le`-above `a`. -/
+theorem Heap.NodeWF.le_of_mem_toListUnordered {le : α → α → Bool} [TotalBLE le] {a : α}
+    {s : Heap α}
+    (htrans : ∀ {x y z : α}, le x y → le y z → le x z)
+    (h : s.NodeWF le a) : ∀ y ∈ s.toListUnordered, le a y := by
+  induction s generalizing a with
+  | nil => intro y hy; simp at hy
+  | node b c s ihc ihs =>
+    obtain ⟨hab, hc, hs⟩ := h
+    have hab : le a b := hab
+    intro y hy
+    simp only [toListUnordered_node, List.mem_cons, List.mem_append] at hy
+    rcases hy with rfl | hy | hy
+    · exact hab
+    · exact htrans hab (ihc hc y hy)
+    · exact ihs hs y hy
 
 end PairingHeapImp
 
@@ -373,3 +463,110 @@ Amortized `O(log n)`. Removes the smallest element from the heap, or `none` if t
 
 /-- `O(n)`. Convert the heap to an array in arbitrary order. -/
 @[inline] def toArrayUnordered (b : PairingHeap α le) : Array α := b.1.toArrayUnordered
+
+/-! ### Contents and minimum specifications -/
+
+theorem toListUnordered_empty : (empty : PairingHeap α le).toListUnordered = [] := by
+  simp [empty, mkPairingHeap, toListUnordered]
+
+theorem toListUnordered_singleton (a : α) :
+    (singleton a : PairingHeap α le).toListUnordered = [a] := by
+  simp [singleton, Heap.singleton, toListUnordered, Heap.toListUnordered_node]
+
+/-- The contents of `merge` are the union of the contents. -/
+theorem toListUnordered_merge (b₁ b₂ : PairingHeap α le) :
+    List.Perm (merge b₁ b₂).toListUnordered (b₁.toListUnordered ++ b₂.toListUnordered) := by
+  obtain ⟨s₁, h₁⟩ := b₁; obtain ⟨s₂, h₂⟩ := b₂
+  exact Heap.toListUnordered_merge le h₁.noSibling h₂.noSibling
+
+/-- The contents of `insert`: the inserted element is added. -/
+theorem toListUnordered_insert (a : α) (b : PairingHeap α le) :
+    List.Perm (insert a b).toListUnordered (a :: b.toListUnordered) := by
+  refine (toListUnordered_merge _ _).trans ?_
+  rw [toListUnordered_singleton]
+  exact .refl _
+
+/-- The contents of a fold of `insert` over a list. -/
+theorem toListUnordered_foldl_insert (as : List α) (acc : PairingHeap α le) :
+    List.Perm (as.foldl (flip insert) acc).toListUnordered (as ++ acc.toListUnordered) := by
+  induction as generalizing acc with
+  | nil => simp
+  | cons a as ih =>
+    refine ((ih (insert a acc)).trans
+      (List.Perm.append_left _ (toListUnordered_insert a acc))).trans ?_
+    exact List.perm_middle
+
+/-- The contents of `ofList` are exactly the list's elements. -/
+theorem toListUnordered_ofList (le) (as : List α) :
+    List.Perm (ofList le as).toListUnordered as := by
+  refine (toListUnordered_foldl_insert as empty).trans ?_
+  simp [toListUnordered_empty]
+
+/-- The contents of `ofArray` are exactly the array's elements. -/
+theorem toListUnordered_ofArray (le) (as : Array α) :
+    List.Perm (ofArray le as).toListUnordered as.toList := by
+  simp only [ofArray, ← Array.foldl_toList]
+  refine (toListUnordered_foldl_insert as.toList empty).trans ?_
+  simp [toListUnordered_empty]
+
+/-- The contents of `deleteMin`: the head element plus the contents of the remaining heap. -/
+theorem toListUnordered_deleteMin {b : PairingHeap α le} {a : α} {b' : PairingHeap α le}
+    (eq : b.deleteMin = some (a, b')) :
+    List.Perm b.toListUnordered (a :: b'.toListUnordered) := by
+  obtain ⟨s, h⟩ := b
+  cases s with
+  | nil => cases eq
+  | node a' c t =>
+    cases h with
+    | node hw =>
+      cases eq
+      simp only [toListUnordered, Heap.toListUnordered_node, Heap.toListUnordered_nil,
+        List.append_nil]
+      exact List.Perm.cons _ (Heap.toListUnordered_combine le c).symm
+
+/-- `head?` returns an element of the heap. -/
+theorem head?_mem {b : PairingHeap α le} {x : α} (h : b.head? = some x) :
+    x ∈ b.toListUnordered := by
+  obtain ⟨s, hw⟩ := b
+  cases s with
+  | nil => cases h
+  | node a c s =>
+    simp only [head?, Heap.head?] at h
+    cases h
+    simp [toListUnordered, Heap.toListUnordered_node]
+
+/-- `head?` returns an element that is `le`-below every element of the heap. -/
+theorem le_head? [TotalBLE le] {b : PairingHeap α le} {x : α}
+    (htrans : ∀ {x y z : α}, le x y → le y z → le x z)
+    (h : b.head? = some x) : ∀ y ∈ b.toListUnordered, le x y := by
+  obtain ⟨s, hw⟩ := b
+  cases s with
+  | nil => cases h
+  | node a c s =>
+    cases hw with
+    | node hc =>
+      obtain rfl : x = a := (Option.some.inj (by simpa only [head?, Heap.head?] using h)).symm
+      intro z hz
+      simp only [toListUnordered, Heap.toListUnordered_node, Heap.toListUnordered_nil,
+        List.append_nil, List.mem_cons] at hz
+      rcases hz with rfl | hz
+      · exact (TotalBLE.total).elim id id
+      · exact Heap.NodeWF.le_of_mem_toListUnordered (le := le) htrans hc _ hz
+
+/-- `deleteMin` returns the heap's minimum element. -/
+theorem deleteMin_head? {b : PairingHeap α le} {x : α} {b' : PairingHeap α le}
+    (h : b.deleteMin = some (x, b')) : b.head? = some x := by
+  obtain ⟨s, hw⟩ := b
+  cases s with
+  | nil => cases h
+  | node a c s =>
+    cases h
+    rfl
+
+theorem head?_eq_none_iff {b : PairingHeap α le} : b.head? = none ↔ b.isEmpty := by
+  obtain ⟨s, hw⟩ := b
+  cases s <;> simp [head?, isEmpty, Heap.head?, Heap.isEmpty]
+
+theorem length_toListUnordered (b : PairingHeap α le) :
+    b.toListUnordered.length = b.size :=
+  Heap.length_toListUnordered b.1
