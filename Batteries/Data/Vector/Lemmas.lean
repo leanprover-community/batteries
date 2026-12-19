@@ -7,6 +7,7 @@ module
 
 public import Batteries.Data.Array.Basic
 public import Batteries.Data.Vector.Basic
+import all Init.Data.Array.Basic -- for unfolding `Array.allDiff`
 import Batteries.Data.Array.Lemmas
 import Batteries.Data.Array.Scan
 
@@ -27,6 +28,94 @@ theorem toArray_injective : ∀ {v w : Vector α n}, v.toArray = w.toArray → v
 
 @[simp] theorem uget_mk (a : Array α) (h : a.size = n) (i) (hi : i.toNat < n) :
     (Vector.mk a h).uget i hi = a.uget i (by simp [h, hi]) := rfl
+
+/-! ### uset lemmas -/
+
+@[simp, grind =]
+theorem uset_eq_set (xs : Vector α n) (i : USize) (v : α) (h : i.toNat < n) :
+    xs.uset i v h = xs.set i.toNat v h := by
+  apply toArray_inj.mp
+  simp [uset, Array.uset_eq_set]
+
+theorem toArray_uset (xs : Vector α n) (i : USize) (v : α) (h : i.toNat < n) :
+    (xs.uset i v h).toArray = xs.toArray.uset i v (xs.size_toArray.symm ▸ h) := rfl
+
+/-! ### allDiff lemmas -/
+
+private theorem array_allDiffAuxAux_eq_true [BEq α] (as : Array α) (a : α) :
+    ∀ (i : Nat) (hi : i < as.size),
+      Array.allDiffAuxAux as a i hi = true ↔
+        ∀ (j : Nat) (hj : j < i), (a == as[j]'(Nat.lt_trans hj hi)) = false
+  | 0, _ => by simp [Array.allDiffAuxAux]
+  | i + 1, hi => by
+    have hi' : i < as.size := Nat.lt_trans (Nat.lt_succ_self i) hi
+    rw [Array.allDiffAuxAux, Bool.and_eq_true, bne, Bool.not_eq_true',
+      array_allDiffAuxAux_eq_true as a i hi']
+    constructor
+    · rintro ⟨h1, h2⟩ j hj
+      by_cases hji : j = i
+      · subst hji; exact h1
+      · exact h2 j (by omega)
+    · intro h
+      exact ⟨h i (Nat.lt_succ_self i), fun j hj => h j (Nat.lt_succ_of_lt hj)⟩
+
+private theorem array_allDiffAux_eq_true [BEq α] (as : Array α) :
+    ∀ (k i : Nat), as.size - i = k →
+      (Array.allDiffAux as i = true ↔
+        ∀ (j m : Nat) (hj : j < as.size) (hm : m < as.size),
+          i ≤ m → j < m → (as[m] == as[j]) = false)
+  | 0, i, hk => by
+    rw [Array.allDiffAux]
+    have hge : ¬ i < as.size := by omega
+    simp only [hge, ↓reduceDIte, true_iff]
+    intro j m _ hm him _
+    omega
+  | k + 1, i, hk => by
+    rw [Array.allDiffAux]
+    have hlt : i < as.size := by omega
+    simp only [hlt, ↓reduceDIte, Bool.and_eq_true]
+    rw [array_allDiffAuxAux_eq_true as as[i] i hlt,
+      array_allDiffAux_eq_true as k (i + 1) (by omega)]
+    constructor
+    · rintro ⟨h1, h2⟩ j m hj hm him hjm
+      by_cases hmi : m = i
+      · subst hmi; exact h1 j hjm
+      · exact h2 j m hj hm (by omega) hjm
+    · intro h
+      exact ⟨fun j hj => h j i (Nat.lt_trans hj hlt) hlt (Nat.le_refl i) hj,
+        fun j m hj hm him hjm => h j m hj hm (by omega) hjm⟩
+
+theorem allDiff_eq_toArray_allDiff [BEq α] (as : Vector α n) :
+    as.allDiff = as.toArray.allDiff := rfl
+
+theorem allDiff_eq_true_iff_getElem [BEq α] (as : Vector α n) :
+    as.allDiff = true ↔
+      ∀ (i j : Nat) (hi : i < n) (hj : j < n), i < j → (as[j] == as[i]) = false := by
+  rw [allDiff_eq_toArray_allDiff, Array.allDiff,
+    array_allDiffAux_eq_true as.toArray as.toArray.size 0 (Nat.sub_zero _)]
+  simp only [Nat.zero_le, true_implies, size_toArray, getElem_toArray]
+
+theorem allDiff_eq_true_iff_pairwise [BEq α] (as : Vector α n) :
+    as.allDiff = true ↔ as.toList.Pairwise (fun a b => (b == a) = false) := by
+  rw [allDiff_eq_true_iff_getElem, List.pairwise_iff_getElem]
+  simp only [length_toList, getElem_toList]
+
+@[simp]
+theorem allDiff_eq_true_iff_nodup [BEq α] [LawfulBEq α] (as : Vector α n) :
+    as.allDiff = true ↔ as.toList.Nodup := by
+  rw [allDiff_eq_true_iff_pairwise, List.Nodup, List.pairwise_iff_getElem,
+    List.pairwise_iff_getElem]
+  simp [beq_eq_false_iff_ne, ne_comm]
+
+theorem allDiff_eq_false_iff_not_nodup [BEq α] [LawfulBEq α] (as : Vector α n) :
+    as.allDiff = false ↔ ¬ as.toList.Nodup := by
+  rw [← Bool.not_eq_true, allDiff_eq_true_iff_nodup]
+
+@[simp]
+theorem allDiff_empty [BEq α] : (#v[] : Vector α 0).allDiff = true := by
+  rw [allDiff_eq_true_iff_getElem]
+  intro i _ hi
+  omega
 
 /-! ### back lemmas -/
 
