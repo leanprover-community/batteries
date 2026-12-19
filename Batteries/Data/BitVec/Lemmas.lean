@@ -5,23 +5,23 @@ Authors: François G. Dorais
 -/
 module
 
-public import Batteries.Tactic.Alias
 public import Batteries.Data.BitVec.Basic
 public import Batteries.Data.Fin.OfBits
-public import Batteries.Data.Nat.Lemmas
 public import Batteries.Data.Int
 
-@[expose] public section
+public section
 
 namespace BitVec
 
 @[simp]
-theorem toNat_pow (b : BitVec w) (n : Nat) : (b ^ n).toNat = (b.toNat ^ n) % (2 ^ w) := by
-  induction n <;> simp_all [Lean.Grind.Semiring.pow_succ]
-
-@[simp]
 theorem ofNat_pow (w x n : Nat) : BitVec.ofNat w (x ^ n) = BitVec.ofNat w x ^ n := by
   rw [← toNat_inj, toNat_ofNat, toNat_pow, toNat_ofNat, Nat.pow_mod]
+
+@[simp] theorem append_inj_iff {a c : BitVec w} {b d : BitVec v} :
+    a ++ b = c ++ d ↔ a = c ∧ b = d := by
+  refine ⟨fun h => ⟨?_, ?_⟩, fun ⟨rfl, rfl⟩ => rfl⟩
+  · simpa [extractLsb'_append_eq_left] using congrArg (extractLsb' v w) h
+  · simpa [setWidth_append_eq_right] using congrArg (setWidth v) h
 
 @[simp] theorem toNat_ofFnLEAux (m : Nat) (f : Fin n → Bool) :
     (ofFnLEAux m f).toNat = Nat.ofBits f % 2 ^ m := by
@@ -118,4 +118,18 @@ theorem getMsbD_ofFnBE (f : Fin n → Bool) (i) :
 @[grind =]
 theorem msb_ofFnBE (f : Fin n → Bool) :
     (ofFnBE f).msb = if h : n ≠ 0 then f ⟨0, Nat.zero_lt_of_ne_zero h⟩ else false := by
+  grind
+
+/-! ### rotateLeft, rotateRight -/
+
+@[simp] theorem rotateRight_rotateLeft (x : BitVec w) (n : Nat) :
+    (x.rotateLeft n).rotateRight n = x := by
+  ext i hi
+  simp only [getElem_rotateRight, getElem_rotateLeft]
+  grind
+
+@[simp] theorem rotateLeft_rotateRight (x : BitVec w) (n : Nat) :
+    (x.rotateRight n).rotateLeft n = x := by
+  ext i hi
+  simp only [getElem_rotateRight, getElem_rotateLeft]
   grind

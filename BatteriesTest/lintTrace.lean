@@ -1,4 +1,4 @@
-import Batteries.Tactic.Lint
+import Batteries.Linter
 
 /-!
 Tests tracing in `#lint`.
@@ -16,9 +16,7 @@ set_option trace.Batteries.Lint true
 /--
 trace: [Batteries.Lint] Running linters:
       docBlame
-[Batteries.Lint] - docBlame: (0/2) Starting...
-[Batteries.Lint] - docBlame: (1/2) Getting...
-[Batteries.Lint] - docBlame: (2/2) Failed with 1 messages.
+[Batteries.Lint] - docBlame: Failed with 1 messages.
 [Batteries.Lint] Completed linting!
 -/
 #guard_msgs (trace, drop error) in
@@ -27,14 +25,12 @@ trace: [Batteries.Lint] Running linters:
 /--
 trace: [Batteries.Lint] Running linters:
       unusedHavesSuffices
-[Batteries.Lint] - unusedHavesSuffices: (0/2) Starting...
-[Batteries.Lint] - unusedHavesSuffices: (1/2) Getting...
-[Batteries.Lint] - unusedHavesSuffices: (2/2) Passed!
+[Batteries.Lint] - unusedHavesSuffices: Passed!
 [Batteries.Lint] Completed linting!
 -/
 #guard_msgs in
 #lint- only unusedHavesSuffices
 
-/-- info: " [3 decls, summed task time 2 ms, 700 heartbeats]" -/
+/-- info: " [3 decls, summed check time 2 ms, 700 heartbeats]" -/
 #guard_msgs in
-#eval Batteries.Tactic.Lint.formatLintCost 3 2500000 700
+#eval Batteries.Linter.formatLintCost 3 2500000 700
