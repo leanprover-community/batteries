@@ -142,3 +142,105 @@ theorem equiv_union {self : UnionFind} {x y : Fin self.size} :
     Equiv (union self x y) a b ↔
     Equiv self a b ∨ Equiv self a x ∧ Equiv self y b ∨ Equiv self a y ∧ Equiv self x b := by
   simp [union]; rw [equiv_link (by simp [← rootD_eq_self, rootD_rootD])]; simp [equiv_find]
+
+/-! ### `mkEmpty` -/
+
+@[simp] theorem arr_mkEmpty (c : Nat) : (mkEmpty c).arr = #[] := rfl
+@[simp] theorem size_mkEmpty (c : Nat) : (mkEmpty c).size = 0 := rfl
+@[simp] theorem parent_mkEmpty (c : Nat) (x : Nat) : (mkEmpty c).parent x = x := by
+  simp [parent, parentD, mkEmpty]
+@[simp] theorem rank_mkEmpty (c : Nat) (x : Nat) : (mkEmpty c).rank x = 0 := by
+  simp [rank, rankD, mkEmpty]
+@[simp] theorem rootD_mkEmpty (c : Nat) (x : Nat) : (mkEmpty c).rootD x = x := by
+  simp [rootD, mkEmpty, size]
+@[simp] theorem equiv_mkEmpty (c : Nat) (x y : Nat) :
+    (mkEmpty c).Equiv x y ↔ x = y := by
+  simp [Equiv]
+
+/-! ### `!`/`D`/`N` variants -/
+
+@[simp] theorem rootN_val (self : UnionFind) (x : Fin n) (h : n = self.size) :
+    (self.rootN x h).val = self.rootD x := by
+  subst n
+  simp [rootN, rootD]
+
+@[simp] theorem root!_of_lt (self : UnionFind) {x : Nat} (h : x < self.size) :
+    self.root! x = self.rootD x := by
+  simp [root!, rootD, h]
+
+@[simp] theorem findN_fst (self : UnionFind) (x : Fin n) (h : n = self.size) :
+    (self.findN x h).1 = (self.find (x.cast h)).1 := by
+  subst n
+  rfl
+
+@[simp] theorem findN_snd_val (self : UnionFind) (x : Fin n) (h : n = self.size) :
+    (self.findN x h).2.val = self.rootD x := by
+  subst n
+  simp [findN, find_root_2, rootD]
+
+@[simp] theorem find!_fst_of_lt (self : UnionFind) {x : Nat} (h : x < self.size) :
+    (self.find! x).1 = (self.find ⟨x, h⟩).1 := by
+  simp [find!, h]
+
+@[simp] theorem find!_snd_of_lt (self : UnionFind) {x : Nat} (h : x < self.size) :
+    (self.find! x).2 = self.rootD x := by
+  simp [find!, find_root_2, rootD, h]
+
+@[simp] theorem findD_fst_of_lt (self : UnionFind) {x : Nat} (h : x < self.size) :
+    (self.findD x).1 = (self.find ⟨x, h⟩).1 := by
+  simp [findD, h]
+
+@[simp] theorem findD_snd_of_lt (self : UnionFind) {x : Nat} (h : x < self.size) :
+    (self.findD x).2 = self.rootD x := by
+  simp [findD, find_root_2, rootD, h]
+
+@[simp] theorem findD_of_not_lt (self : UnionFind) {x : Nat} (h : ¬ x < self.size) :
+    self.findD x = (self, x) := by
+  simp [findD, h]
+
+@[simp] theorem link!_of_lt (self : UnionFind) {x y : Nat} (yroot : self.parent y = y)
+    (hx : x < self.size) (hy : y < self.size) :
+    self.link! x y yroot = self.link ⟨x, hx⟩ ⟨y, hy⟩ yroot := by
+  simp [link!, hx, hy]
+
+@[simp] theorem union!_of_lt (self : UnionFind) {x y : Nat}
+    (hx : x < self.size) (hy : y < self.size) :
+    self.union! x y = self.union ⟨x, hx⟩ ⟨y, hy⟩ := by
+  simp [union!, hx, hy]
+
+@[simp] theorem checkEquiv!_of_lt (self : UnionFind) {x y : Nat}
+    (hx : x < self.size) (hy : y < self.size) :
+    self.checkEquiv! x y = self.checkEquiv ⟨x, hx⟩ ⟨y, hy⟩ := by
+  simp [checkEquiv!, hx, hy]
+
+private theorem coe_eq_rec_fin {n m : Nat} (h : n = m) (x : Fin m) :
+    (h ▸ x).val = x.val := by
+  subst n
+  rfl
+
+@[simp] theorem checkEquiv_toBool (self : UnionFind) (x y : Fin self.size) :
+    (self.checkEquiv x y).2 = (self.rootD x == self.rootD y) := by
+  simp [checkEquiv, coe_eq_rec_fin]
+
+@[simp] theorem checkEquivD_toBool (self : UnionFind) (x y : Nat) :
+    (self.checkEquivD x y).2 = (self.rootD x == self.rootD y) := by
+  by_cases hx : x < self.size
+  · by_cases hy : y < self.size
+    · have hy' : y < (self.find ⟨x, hx⟩).1.size := by simp [hy]
+      simp only [checkEquivD, findD_fst_of_lt self hx, findD_snd_of_lt self hx,
+        findD_fst_of_lt _ hy', findD_snd_of_lt _ hy']
+      rw [find_root_1]
+    · have hy' : ¬ y < (self.find ⟨x, hx⟩).1.size := by simp [hy]
+      simp only [checkEquivD, findD_fst_of_lt self hx, findD_snd_of_lt self hx,
+        findD_of_not_lt _ hy']
+      simp [rootD, hy]
+  · by_cases hy : y < self.size
+    · simp only [checkEquivD, findD_of_not_lt self hx,
+        findD_fst_of_lt self hy, findD_snd_of_lt self hy]
+      simp [rootD, hx]
+    · simp [checkEquivD, findD, rootD, hx, hy]
+
+@[simp] theorem checkEquivN_toBool (self : UnionFind) (x y : Fin n) (h : n = self.size) :
+    (self.checkEquivN x y h).2 = (self.rootD x == self.rootD y) := by
+  subst n
+  simp [checkEquivN, checkEquiv_toBool]
