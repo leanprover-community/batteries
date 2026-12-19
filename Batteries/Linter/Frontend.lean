@@ -174,9 +174,9 @@ def lintDecl (linter : NamedLinter) (decl : Name) (inIO : Bool) : CoreM (Option 
     return some m!"LINTER FAILED:\n{err.toMessageData}"
 
 /--
-The cost suffix of a linter's result line in `runLinter --trace`: the number of declarations
-checked, the elapsed time summed over those checks, and the heartbeats (in the raw units of
-`IO.getNumHeartbeats`, 1000 per unit of `maxHeartbeats`) summed over those checks.
+The cost that `runLinter --trace` adds to a linter's result line: how many declarations it
+checked, and the total time and heartbeats of those checks. Heartbeats are the raw units of
+`IO.getNumHeartbeats`, 1000 to each unit of `maxHeartbeats`.
 -/
 def formatLintCost (decls nanos heartbeats : Nat) : String :=
   s!" [{decls} decls, summed check time {nanos / 1000000} ms, {heartbeats} heartbeats]"
@@ -187,8 +187,9 @@ from declaration to message. A linter skips a declaration whose `nolint` attribu
 `LEAN_NUM_THREADS` sets the number of workers (by default, the hardware concurrency). Each worker
 lints batches of `lintBatchSize` declarations.
 
-When `inIO` is true and `trace.Batteries.Lint` is set (as in `runLinter --trace`), each linter's
-result trace line also reports its cost; see `formatLintCost`.
+With `runLinter --trace`, each linter's result line ends with its cost (see `formatLintCost`).
+To compare linters, use the heartbeats, which are nearly the same from run to run. The time is
+summed over all workers, so it is not wall-clock time, and it varies with machine load.
 
 If `localDecls` is given, linters with `isLocal` lint only those declarations (for example, the
 declarations of the modules a change touched), while the other linters still lint all of `decls`.
@@ -227,7 +228,7 @@ def lintCore (decls : Array Name) (linters : Array NamedLinter)
   -- Keep only failures, and look up `nolint` once per declaration for all linters.
   let results ← mapOnWorkers batches numWorkers fun (decls, linters) => do
     let mut failures := #[]
-    -- Per linter index: declarations checked, nanoseconds and heartbeats, if `reportCost`.
+    -- Checks, nanoseconds and heartbeats for each linter index. All zero unless `reportCost`.
     let mut costs : Array (Nat × Nat × Nat) := .replicate numLinters (0, 0, 0)
     for decl in decls do
       Core.checkInterrupted
