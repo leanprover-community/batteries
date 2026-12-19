@@ -6,6 +6,7 @@ Authors: François G. Dorais
 module
 
 import Batteries.Data.Char.Basic
+import Init.Data.Order.LemmasExtra
 
 public section
 
@@ -177,3 +178,25 @@ ASCII-case insensitive implementation comparison returning an `Ordering`. Useful
 -/
 def cmpCaseInsensitiveAsciiOnly (c₁ c₂ : Char) : Ordering :=
   compare c₁.caseFoldAsciiOnly c₂.caseFoldAsciiOnly
+
+/-- `cmpCaseInsensitiveAsciiOnly` returns `.eq` exactly when the two characters have the same
+ASCII case fold. -/
+theorem cmpCaseInsensitiveAsciiOnly_eq_iff {c₁ c₂ : Char} :
+    cmpCaseInsensitiveAsciiOnly c₁ c₂ = .eq ↔ c₁.caseFoldAsciiOnly = c₂.caseFoldAsciiOnly :=
+  Std.compare_eq_eq_iff_eq
+
+/-- `beqCaseInsensitiveAsciiOnly` holds exactly when the two characters have the same ASCII case
+fold. -/
+theorem beqCaseInsensitiveAsciiOnly_eq_true {c₁ c₂ : Char} :
+    beqCaseInsensitiveAsciiOnly c₁ c₂ ↔ c₁.caseFoldAsciiOnly = c₂.caseFoldAsciiOnly := by
+  simp [beqCaseInsensitiveAsciiOnly]
+
+/-- ASCII-case insensitive comparison is oriented: flipping the arguments swaps the outcome. -/
+instance : Std.OrientedCmp cmpCaseInsensitiveAsciiOnly where
+  eq_swap {a b} := Std.OrientedOrd.eq_swap (a := a.caseFoldAsciiOnly) (b := b.caseFoldAsciiOnly)
+
+/-- ASCII-case insensitive comparison is transitive. -/
+instance : Std.TransCmp cmpCaseInsensitiveAsciiOnly where
+  isLE_trans {a b c} :=
+    Std.TransOrd.isLE_trans (a := a.caseFoldAsciiOnly) (b := b.caseFoldAsciiOnly)
+      (c := c.caseFoldAsciiOnly)
