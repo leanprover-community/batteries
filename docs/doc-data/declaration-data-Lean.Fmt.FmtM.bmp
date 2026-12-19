@@ -1,0 +1,1 @@
+{"declarations":[],"imports":["Lean.Fmt.FmtM.Attribute","Lean.Fmt.FmtM.Basic","Lean.Fmt.FmtM.Comments","Lean.Fmt.FmtM.CommonFormatters","Lean.Fmt.FmtM.Error","Lean.Fmt.FmtM.Layouts","Lean.Fmt.FmtM.LineInfo","Lean.Fmt.FmtM.Main","Lean.Fmt.FmtM.Primitives"],"instances":[],"name":"Lean.Fmt.FmtM"}

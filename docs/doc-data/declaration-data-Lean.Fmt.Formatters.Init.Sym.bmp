@@ -1,0 +1,1 @@
+{"declarations":[],"imports":["Lean.Fmt.Formatters.Init.Sym.DSimp","Lean.Fmt.Formatters.Init.Sym.Simp"],"instances":[],"name":"Lean.Fmt.Formatters.Init.Sym"}
