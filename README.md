@@ -58,17 +58,20 @@ These repositories are supported by Batteries maintainers to make sure that they
 
 Current cells include:
 
-* [leanprover-community/batteries-cell-template](https://github.com/leanprover-community/batteries-cell-template):
-  A template for creating new cells.
-
-* [leanprover-community/batteries-recycling](https://github.com/leanprover-community/batteries-recycling):
-  Storage for obsolescent modules from Batteries.
+* [fgdorais/batteries-complex-float](https://github.com/fgdorais/batteries-complex-float):
+  Complex floating-point numbers, following the semantics of C's `double complex` and `float complex`.
 
 * [fgdorais/batteries-kmp](https://github.com/fgdorais/batteries-kmp):
   General purpose implementation of the Knuth-Morris-Pratt (KMP) matching algorithm.
 
 * [fgdorais/batteries-finite-streams](https://github.com/fgdorais/batteries-finite-streams):
   Finite streams, stream combinators and stream iterators.
+
+* [leanprover-community/batteries-cell-template](https://github.com/leanprover-community/batteries-cell-template):
+  A template for creating new cells.
+
+* [leanprover-community/batteries-recycling](https://github.com/leanprover-community/batteries-recycling):
+  Storage for obsolescent modules from Batteries.
 
 The Batteries Cell Network is not yet open to external contributions.
 
