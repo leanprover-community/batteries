@@ -435,19 +435,19 @@ theorem encodeSubtype_succ_neg {P : Fin (n+1) → Prop} [DecidablePred P] (h₀ 
           rw [ih (fun i => P i.succ) ⟨i, h⟩]
 
 /-- Get representative for the equivalence class of `x`. -/
-abbrev getRepr (s : Setoid (Fin n)) [DecidableRel s.r] (x : Fin n) : Fin n :=
-  match h : Fin.find? (fun y => s.r x y) with
+abbrev getRepr (s : Setoid (Fin n)) [DecidableRel s.Rel] (x : Fin n) : Fin n :=
+  match h : Fin.find? (fun y => s.Rel x y) with
   | some y => y
   | none => False.elim <| by
-    have : Fin.find? (fun y => s.r x y) |>.isSome := by
+    have : Fin.find? (fun y => s.Rel x y) |>.isSome := by
       rw [isSome_find?_iff]
       exists x
       apply decide_eq_true
       exact Setoid.refl x
     simp [h] at this
 
-@[simp] theorem equiv_getRepr (s : Setoid (Fin n)) [DecidableRel s.r] (x : Fin n) :
-    s.r x (getRepr s x) := by
+@[simp] theorem equiv_getRepr (s : Setoid (Fin n)) [DecidableRel s.Rel] (x : Fin n) :
+    s.Rel x (getRepr s x) := by
   simp only [getRepr]
   split
   · next hsome =>
@@ -458,12 +458,12 @@ abbrev getRepr (s : Setoid (Fin n)) [DecidableRel s.r] (x : Fin n) : Fin n :=
     apply of_decide_eq_false
     apply eq_false_of_find?_eq_none hnone
 
-@[simp] theorem getRepr_equiv (s : Setoid (Fin n)) [DecidableRel s.r] (x : Fin n) :
-    s.r (getRepr s x) x := Setoid.symm (equiv_getRepr ..)
+@[simp] theorem getRepr_equiv (s : Setoid (Fin n)) [DecidableRel s.Rel] (x : Fin n) :
+    s.Rel (getRepr s x) x := Setoid.symm (equiv_getRepr ..)
 
-theorem getRepr_eq_getRepr_of_equiv (s : Setoid (Fin n)) [DecidableRel s.r] (h : s.r x y) :
+theorem getRepr_eq_getRepr_of_equiv (s : Setoid (Fin n)) [DecidableRel s.Rel] (h : s.Rel x y) :
     getRepr s x = getRepr s y := by
-  have hfind : Fin.find? (s.r x ·) = Fin.find? (s.r y ·) := by
+  have hfind : Fin.find? (s.Rel x ·) = Fin.find? (s.Rel y ·) := by
     congr
     funext z
     rw [decide_eq_decide]
@@ -488,13 +488,13 @@ theorem getRepr_eq_getRepr_of_equiv (s : Setoid (Fin n)) [DecidableRel s.r] (h :
       contradiction
     · rfl
 
-@[simp] theorem getRepr_getRepr (s : Setoid (Fin n)) [DecidableRel s.r] (x : Fin n) :
+@[simp] theorem getRepr_getRepr (s : Setoid (Fin n)) [DecidableRel s.Rel] (x : Fin n) :
     getRepr s (getRepr s x) = getRepr s x := by
   apply getRepr_eq_getRepr_of_equiv
   exact getRepr_equiv ..
 
 /-- Encode `Quotient s` into `Fin m` where `s` is a decidable setoid on `Fin n`. -/
-def encodeQuotient (s : Setoid (Fin n)) [DecidableRel s.r] (x : Quotient s) :
+def encodeQuotient (s : Setoid (Fin n)) [DecidableRel s.Rel] (x : Quotient s) :
     Fin (Fin.countP fun i => getRepr s i = i) :=
   encodeSubtype _ <| Quotient.liftOn x (fun i => ⟨getRepr s i, getRepr_getRepr s i⟩) <| by
     intro _ _ h
@@ -502,18 +502,18 @@ def encodeQuotient (s : Setoid (Fin n)) [DecidableRel s.r] (x : Quotient s) :
     exact getRepr_eq_getRepr_of_equiv s h
 
 /-- Decode `Quotient s` from `Fin m` where `s` is a decidable setoid on `Fin n`. -/
-def decodeQuotient (s : Setoid (Fin n)) [DecidableRel s.r]
+def decodeQuotient (s : Setoid (Fin n)) [DecidableRel s.Rel]
     (i : Fin (Fin.countP fun i => getRepr s i = i)) : Quotient s :=
   Quotient.mk s (decodeSubtype _ i)
 
-@[simp] theorem encodeQuotient_decodeQuotient (s : Setoid (Fin n)) [DecidableRel s.r] (x) :
+@[simp] theorem encodeQuotient_decodeQuotient (s : Setoid (Fin n)) [DecidableRel s.Rel] (x) :
     encodeQuotient s (decodeQuotient s x) = x := by
   simp only [decodeQuotient, encodeQuotient, Quotient.liftOn, Quotient.mk, Quot.liftOn]
   conv => rhs; rw [← encodeSubtype_decodeSubtype _ x]
   congr
   exact (decodeSubtype _ x).property
 
-@[simp] theorem decodeQuotient_encodeQuotient (s : Setoid (Fin n)) [DecidableRel s.r] (x) :
+@[simp] theorem decodeQuotient_encodeQuotient (s : Setoid (Fin n)) [DecidableRel s.Rel] (x) :
     decodeQuotient s (encodeQuotient s x) = x := by
   induction x using Quotient.inductionOn with
   | _ x =>

@@ -151,7 +151,7 @@ Bool-valued comparison of two `Char`s for *ASCII*-case insensitive equality.
 def beqCaseInsensitiveAsciiOnly (c₁ c₂ : Char) : Bool :=
   c₁.caseFoldAsciiOnly == c₂.caseFoldAsciiOnly
 
-theorem beqCaseInsensitiveAsciiOnly.eqv : Equivalence (beqCaseInsensitiveAsciiOnly · ·) := {
+theorem beqCaseInsensitiveAsciiOnly.eqv : Std.Equiv (beqCaseInsensitiveAsciiOnly · ·) := {
   refl _ := BEq.rfl
   trans _ _ := by simp_all [beqCaseInsensitiveAsciiOnly]
   symm := by simp_all [beqCaseInsensitiveAsciiOnly]}
