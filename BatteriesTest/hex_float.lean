@@ -27,3 +27,18 @@ import Batteries.Util.HexFloat
 
 /-- error: hexf!: missing 0x prefix: 1.5 -/
 #guard_msgs in #check hexf!"1.5"
+
+/-- error: hexf!: missing hex digits: 0x -/
+#guard_msgs in #check hexf!"0x"
+
+/-- error: hexf!: missing hex digits: -0x.p5 -/
+#guard_msgs in #check hexf!"-0x.p5"
+
+/-- error: hexf32!: missing hex digits: 0xp3 -/
+#guard_msgs in #check hexf32!"0xp3"
+
+/-- error: hexf!: bad exponent: 1_0 -/
+#guard_msgs in #check hexf!"0x1p1_0"
+
+/-- error: hexf!: bad exponent: +-3 -/
+#guard_msgs in #check hexf!"0x1p+-3"
