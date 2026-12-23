@@ -27,7 +27,7 @@ open Batteries.Random.MersenneTwister
 
 def mtgen := mt19937.init -- default seed 4357
 
-#eval (Stream.take mtgen 5).fst -- [874448474, 2424656266, 2174085406, 1265871120, 3155244894]
+#eval (Stream.take mtgen 5).fst -- [4293858116, 699692587, 1213834231, 4068197670, 994957275]
 ```
 
 ### References:
@@ -99,7 +99,7 @@ where
   loop (w : BitVec cfg.wordSize) (v : Array (BitVec cfg.wordSize)) (h : v.size ≤ cfg.stateSize) :=
     if heq : v.size = cfg.stateSize then ⟨v, heq⟩ else
       let v := v.push w
-      let w := cfg.initMult * (w ^^^ (w >>> cfg.wordSize - 2)) + v.size
+      let w := cfg.initMult * (w ^^^ (w >>> (cfg.wordSize - 2))) + v.size
       loop w v (by simp only [v, Array.size_push]; omega)
 
 /-- Apply the twisting transformation to the given state. -/
