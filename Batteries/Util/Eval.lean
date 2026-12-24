@@ -9,6 +9,7 @@ public meta import Lean.Util.CollectLevelParams
 public meta import Lean.Compiler.Options
 public meta import Lean.AddDecl
 public meta import Lean.Meta.Check
+public meta import Lean.Compiler.IR.CompilerM
 
 public meta section
 
@@ -47,9 +48,12 @@ unsafe def Lean.Meta.evalExprWithSorryCheck (α) (type value : Expr)
     withOptions (Compiler.compiler.postponeCompile.set · false) do
     withOptions (Compiler.compiler.relaxedMetaCheck.set · true) do
       addDecl decl
+      compileDecl decl
       unless allowSorry do
-        let axioms ← collectAxioms name
-        if axioms.contains ``sorryAx then
+        -- As in core `#eval`: imported proofs are not loaded under the module system, so only
+        -- `sorry` in the expression itself and in imported compiled code is detected.
+        let { axioms, .. } ← collectAxiomsCore name (localOnly := true)
+        if axioms.contains ``sorryAx || (IR.getSorryDep (← getEnv) name).isSome then
           let mut msg : MessageData := "\
             Aborting evaluation since the expression depends on the `sorry` axiom, \
             which can lead to runtime instability and crashes."
@@ -57,5 +61,4 @@ unsafe def Lean.Meta.evalExprWithSorryCheck (α) (type value : Expr)
             msg := m!"{msg}\n\n\
               To attempt to evaluate anyway despite the risks, use the `{alternative}` command."
           throwError msg
-      compileDecl decl
       evalConst (checkMeta := checkMeta) α name

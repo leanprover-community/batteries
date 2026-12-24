@@ -312,3 +312,31 @@ theorem add_mul_lt_mul_of_lt_of_lt {m n x y : Nat} (hx : x < m) (hy : y < n) :
     x + m * y < m * n := by
   rw [Nat.add_comm, Nat.mul_comm _ n]
   exact mul_add_lt_mul_of_lt_of_lt hy hx
+
+/-! ### log2 and sqrt -/
+
+theorem log2_mul_two_pow (m d : Nat) (hm : m ≠ 0) : (m * 2 ^ d).log2 = m.log2 + d := by
+  rw [Nat.mul_comm]
+  induction d <;>
+    simp_all [Nat.log2_two_mul, Nat.pow_succ', Nat.mul_assoc, Nat.mul_eq_zero, Nat.add_assoc]
+
+theorem le_sqrt {m n : Nat} : m ≤ n.sqrt ↔ m * m ≤ n :=
+  ⟨fun h => Nat.le_trans (mul_self_le_mul_self h) (sqrt_le n),
+    fun h => le_of_lt_succ <| Nat.mul_self_lt_mul_self_iff.mp <|
+      Nat.lt_of_le_of_lt h (lt_succ_sqrt n)⟩
+
+theorem sqrt_lt {m n : Nat} : m.sqrt < n ↔ m < n * n := by
+  rw [← Decidable.not_iff_not]
+  simp [le_sqrt]
+
+theorem sqrt_eq_zero {n : Nat} : n.sqrt = 0 ↔ n = 0 := by
+  rw [← Decidable.not_iff_not]
+  simp [← Nat.one_le_iff_ne_zero, le_sqrt]
+
+@[simp]
+theorem log2_sqrt (n : Nat) : n.sqrt.log2 = n.log2 / 2 := by
+  by_cases hn : n = 0
+  · subst hn; rfl
+  suffices ∀ a, a ≤ n.sqrt.log2 ↔ a ≤ n.log2 / 2 from
+    Nat.le_antisymm (this _ |>.mp (Nat.le_refl _)) (this _ |>.mpr (Nat.le_refl _))
+  simp [Nat.le_log2, sqrt_eq_zero, hn, le_sqrt, Nat.le_div_iff_mul_le, ← Nat.pow_add, Nat.mul_two]
