@@ -58,20 +58,48 @@ These repositories are supported by Batteries maintainers to make sure that they
 
 Current cells include:
 
+* [fgdorais/batteries-blas](https://github.com/fgdorais/batteries-blas):
+  Basic Linear Algebra Subprograms (BLAS) written entirely in Lean, on unboxed scalar arrays.
+  Levels 1, 2 and 3 for real and complex vectors and matrices in single and double precision, with proved specifications and no C code.
+
 * [fgdorais/batteries-complex-float](https://github.com/fgdorais/batteries-complex-float):
   Complex floating-point numbers, following the semantics of C's `double complex` and `float complex`.
+  Arithmetic, exponentials, logarithms, powers and the trigonometric and hyperbolic functions with their inverses, with the special values of Annex G of the C standard.
 
 * [fgdorais/batteries-kmp](https://github.com/fgdorais/batteries-kmp):
-  General purpose implementation of the Knuth-Morris-Pratt (KMP) matching algorithm.
+  Verified Knuth-Morris-Pratt (KMP) matchers.
+  Find every occurrence of a pattern in a list, an array, a string or any finite stream in linear time, with proofs that exactly the occurrences are found.
 
 * [fgdorais/batteries-finite-streams](https://github.com/fgdorais/batteries-finite-streams):
   Finite streams, stream combinators and stream iterators.
+  Terminating folds and conversions for streams that are known to end, combinators that keep them finite, and a bridge to core's iterators.
+
+* [fgdorais/lean4-crmath](https://github.com/fgdorais/lean4-crmath):
+  Correctly rounded elementary functions for `Float` and `Float32`, in pure Lean.
+  Ports of the CORE-MATH project that give the same result on every platform and reduce in the kernel, so `decide` can prove facts about specific values.
 
 * [leanprover-community/batteries-cell-template](https://github.com/leanprover-community/batteries-cell-template):
-  A template for creating new cells.
+  A template for creating new cells and half-cells.
+  It provides the workflows that keep a cell on the toolchains of Batteries and publish what it declares to the cell monitor.
 
 * [leanprover-community/batteries-recycling](https://github.com/leanprover-community/batteries-recycling):
   Storage for obsolescent modules from Batteries.
+  Code that has been retired from Batteries, such as red-black trees and `SatisfiesM`, kept available while downstream projects move away from it.
+
+Half-cells follow the same toolchains and checks as cells, so they can also be safely imported along with Batteries and the other cells, but they don't require Batteries.
+Current half-cells include:
+
+* [fgdorais/lean4-mpn](https://github.com/fgdorais/lean4-mpn):
+  Verified multi-precision arithmetic, in the style of GMP.
+  Every operation is proved correct against `Nat`, and runs within a small factor of GMP's hand-written assembly.
+
+* [fgdorais/lean4-random](https://github.com/fgdorais/lean4-random):
+  Pseudorandom number generators (Mersenne Twister, Philox, PCG, xoshiro, ChaCha and more) with uniform and non-uniform distributions.
+  They reproduce exactly the random numbers of C++, Python, NumPy, Java, Julia, R and Rust, and fast versions are proved to agree with generic ones.
+
+* [fgdorais/lean4-scalar-arrays](https://github.com/fgdorais/lean4-scalar-arrays):
+  Compact, unboxed arrays of machine integers and floats.
+  Arrays for every fixed-width scalar type that work like `Array` and update in place, with a simple `Array`-based model for proofs.
 
 The Batteries Cell Network is not yet open to external contributions.
 
