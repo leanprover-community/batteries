@@ -17,11 +17,8 @@ public import Batteries.Data.Float.Scale
 
 ## References
 
-* \[IEEE754\] _IEEE Standard for Floating-Point Arithmetic_, IEEE Std 754-2019.
 * \[Borges2020\] C. F. Borges, _Algorithm 1014: An Improved Algorithm for `hypot(x, y)`_, ACM
   Transactions on Mathematical Software 47 (2020), no. 1, Article 9, doi:10.1145/3428446.
-* \[Higham2002\] N. J. Higham, _Accuracy and Stability of Numerical Algorithms_, 2nd ed., SIAM,
-  2002.
 -/
 
 namespace Float
@@ -36,36 +33,6 @@ correctly rounded in almost all cases.
   let x := fma (-b) b (h * h - a * a) + mulErr h h - mulErr a a
   h - x / (2 * h)
 
-/--
-`sqrt (x * x + y * y)` without undue overflow or underflow, nearly always correctly rounded
-\[Borges2020\]. As in \[IEEE754, 9.2\] and C, the result is `inf` when either argument is infinite,
-even if the other one is `NaN`. Arguments outside `[2 ^ (-500), 2 ^ 500]` are scaled by powers
-of two first.
--/
-@[expose] public def hypot (x y : Float) : Float :=
-  if x.isInf || y.isInf then inf
-  else if x.isNaN || y.isNaN then nan
-  else
-    let x := x.abs
-    let y := y.abs
-    let a := if x < y then y else x
-    let b := if x < y then x else y
-    if a == 0 then 0
-    else if a > twoPow 500 then hypotCore (a * twoPow (-600)) (b * twoPow (-600)) * twoPow 600
-    else if a < twoPow (-500) then hypotCore (a * twoPow 600) (b * twoPow 600) * twoPow (-600)
-    else hypotCore a b
-
-/--
-`exp x - 1`, accurate also when `x` is small, by Kahan's method \[Higham2002, §1.14.1\]:
-`exp x - 1 = (u - 1) * (x / log u)` with `u = fl(exp x)`, since the rounding error of `u`
-cancels out in the quotient.
--/
-@[expose] public def expm1 (x : Float) : Float :=
-  let u := exp x
-  if u == 1 then x
-  else if u - 1 == -1 || u == inf then u - 1
-  else (u - 1) * (x / log u)
-
 end Float
 
 namespace Float32
@@ -74,30 +41,5 @@ namespace Float32
   let h := sqrt (fma a a (b * b))
   let x := fma (-b) b (h * h - a * a) + mulErr h h - mulErr a a
   h - x / (2 * h)
-
-/--
-`sqrt (x * x + y * y)` without undue overflow or underflow, nearly always correctly rounded
-\[Borges2020\]. As in \[IEEE754, 9.2\] and C, the result is `inf` when either argument is infinite,
-even if the other one is `NaN`. Arguments outside `[2 ^ (-50), 2 ^ 50]` are scaled by powers of
-two first.
--/
-@[expose] public def hypot (x y : Float32) : Float32 :=
-  if x.isInf || y.isInf then inf
-  else if x.isNaN || y.isNaN then nan
-  else
-    let x := x.abs
-    let y := y.abs
-    let a := if x < y then y else x
-    let b := if x < y then x else y
-    if a == 0 then 0
-    else if a > twoPow 50 then hypotCore (a * twoPow (-90)) (b * twoPow (-90)) * twoPow 90
-    else if a < twoPow (-50) then hypotCore (a * twoPow 90) (b * twoPow 90) * twoPow (-90)
-    else hypotCore a b
-
-@[inherit_doc Float.expm1, expose] public def expm1 (x : Float32) : Float32 :=
-  let u := exp x
-  if u == 1 then x
-  else if u - 1 == -1 || u == inf then u - 1
-  else (u - 1) * (x / log u)
 
 end Float32
