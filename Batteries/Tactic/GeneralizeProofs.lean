@@ -23,12 +23,13 @@ It is also useful to eliminate proof terms to handle issues with dependent types
 
 For example:
 ```lean
-def List.nthLe {α} (l : List α) (n : ℕ) (_h : n < l.length) : α := sorry
+def List.nthLe {α} (l : List α) (n : Nat) (h : n < l.length) : α := l[n]
 example : List.nthLe [1, 2] 1 (by simp) = 2 := by
   -- ⊢ [1, 2].nthLe 1 ⋯ = 2
   generalize_proofs h
   -- h : 1 < [1, 2].length
   -- ⊢ [1, 2].nthLe 1 h = 2
+  rfl
 ```
 
 The tactic is similar in spirit to `Lean.Meta.AbstractNestedProofs` in core.
@@ -503,12 +504,13 @@ with `generalize_proofs (config := { maxDepth := 0 })` turning this feature off.
 
 For example:
 ```lean
-def List.nthLe {α} (l : List α) (n : ℕ) (_h : n < l.length) : α := sorry
+def List.nthLe {α} (l : List α) (n : Nat) (h : n < l.length) : α := l[n]
 example : List.nthLe [1, 2] 1 (by simp) = 2 := by
   -- ⊢ [1, 2].nthLe 1 ⋯ = 2
   generalize_proofs h
   -- h : 1 < [1, 2].length
   -- ⊢ [1, 2].nthLe 1 h = 2
+  rfl
 ```
 -/
 elab (name := generalizeProofsElab) "generalize_proofs" config:Parser.Tactic.optConfig

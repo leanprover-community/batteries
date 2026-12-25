@@ -148,13 +148,13 @@ def getAllArgs : Expr → Array Name → Array Name
 Invoking hole code action "Generate a list of equations for a recursive definition" in the
 following:
 ```lean
-def foo : Expr → Unit := _
+def foo : Lean.Expr → Unit := _
 ```
 
 produces:
 
 ```lean
-def foo : Expr → Unit := fun
+def foo : Lean.Expr → Unit := fun
   | .bvar deBruijnIndex => _
   | .fvar fvarId => _
   | .mvar mvarId => _
@@ -163,7 +163,7 @@ def foo : Expr → Unit := fun
   | .app fn arg => _
   | .lam binderName binderType body binderInfo => _
   | .forallE binderName binderType body binderInfo => _
-  | .letE declName type value body nonDep => _
+  | .letE declName type value body nondep => _
   | .lit _ => _
   | .mdata data expr => _
   | .proj typeName idx struct => _
