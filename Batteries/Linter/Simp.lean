@@ -260,8 +260,8 @@ Here are some tips depending on the error raised by the linter:
 
   3. '`try_for` tactic failed, timeout':
      This typically means that there is a loop of simp lemmas.
-     Try to apply `squeeze_simp` to the right-hand side (removing this lemma from the simp set) to see
-     what lemmas might be causing the loop.
+     Try to apply `squeeze_simp` to the right-hand side (removing this lemma from the simp set)
+     to see what lemmas might be causing the loop.
 
      Another trick is to `set_option trace.simplify.rewrite true` and
      then apply `try_for 10000 { simp }` to the right-hand side.  You will
