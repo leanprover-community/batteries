@@ -11,7 +11,7 @@ import Lean.Elab.InfoTree.Types
 public meta section
 
 /-!
-# Code action for @[deprecated] replacements
+# Code action for `@[deprecated]` replacements
 
 This is an opt-in mechanism for making machine-applicable `@[deprecated]` definitions. When enabled
 (by setting the `machineApplicableDeprecated` tag attribute), a code action will be triggered

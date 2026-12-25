@@ -6,6 +6,10 @@ Authors: Leonardo de Moura
 
 module
 
+/-!
+# Definitions on `List`
+-/
+
 public section
 
 namespace List
