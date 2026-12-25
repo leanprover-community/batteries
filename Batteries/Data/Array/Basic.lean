@@ -10,7 +10,7 @@ import Batteries.Data.UInt
 public section
 
 /-!
-## Definitions on Arrays
+# Definitions on Arrays
 
 This file contains various definitions on `Array`. It does not contain
 proofs about these definitions, those are contained in other files in `Batteries.Data.Array`.

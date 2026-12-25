@@ -100,8 +100,8 @@ theorem Below.of_le {a : Vector α sz} [Ord α]
     (hij : i ≤ j) (hbelow : WF.Below a i) : WF.Below a j := by
   grind only [WF.Below]
 
-/-- if i < j, and the heap is well formed below i, then a[i] and a[j] can be swapped
-  and the heap will still be well-formed below j --/
+/-- if `i < j`, and the heap is well formed below `i`, then `a[i]` and `a[j]` can be swapped
+  and the heap will still be well-formed below `j` --/
 theorem Below.swap [Ord α] {a : Vector α sz} {i j : Fin sz} (hbelow : WF.Below a i)
     (hij : i < j) : WF.Below (a.swap i j i.isLt j.isLt) j := by
   grind only [Fin.getElem_fin, Vector.getElem_swap_of_ne, WF.Below, WF.Children]
@@ -187,7 +187,7 @@ theorem TopDown.parent_ge_subtree_of_set [Ord α] [Std.TransOrd α] {v : Vector 
     exact Vector.getElem_set_ne _ _ ‹_›
   · exact hsub
 
-/-- a[j] dominates everything in (a.swap i j)'s subtree at j when i < j and a[i] < a[j] -/
+/-- `a[j]` dominates everything in `(a.swap i j)`'s subtree at `j` when `i < j` and `a[i] < a[j]` -/
 theorem swap_preserves_ge_subtree [Ord α] [Std.TransOrd α]
     {a : Vector α sz} {i j k : Fin sz} (h_ij : i < j) (h_ge : (compare a[j] a[i]).isGE)
     (hbelow : WF.Below a i) (hsub : InSubtree j k) :
@@ -336,7 +336,7 @@ theorem TopDown.below_of_swap_pop [Ord α] {a : Vector α sz} (hwf : WF.TopDown 
   all_goals grind only [Vector.getElem_swap, Vector.getElem_pop, Fin.getElem_fin]
 
 /-- Prove WF.Children for all k ≥ lo by splitting at pivot i:
-    k > i from hbelow, k = i from hchildren, k ∈ [lo, i) from hrange -/
+    k > i from hbelow, k = i from hchildren, `k ∈ [lo, i)` from hrange -/
 theorem children_split [Ord α] {a : Vector α sz} {lo : Nat} {i : Fin sz}
     (hchildren_i : WF.Children a i)
     (hbelow_i : WF.Below a i)

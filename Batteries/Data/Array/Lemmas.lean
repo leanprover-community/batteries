@@ -10,18 +10,22 @@ public import Batteries.Data.Array.Basic
 public import Batteries.Data.List.Basic
 import Batteries.Data.List.Lemmas
 
+/-!
+# Lemmas about `Array`
+-/
+
 public section
 
 namespace Array
 
-/-! ### equalSet -/
+/-! ## equalSet -/
 
 @[simp] theorem equalSet_eq_true [BEq α] [LawfulBEq α] (xs ys : Array α) :
     xs.equalSet ys = true ↔ ∀ a, a ∈ xs ↔ a ∈ ys := by
   simp only [equalSet, Bool.and_eq_true, all_eq_true', contains_iff_mem,
     iff_iff_implies_and_implies, forall_and]
 
-/-! ### idxOf? -/
+/-! ## idxOf? -/
 
 @[grind =]
 theorem idxOf?_toList [BEq α] {a : α} {l : Array α} :
@@ -29,7 +33,7 @@ theorem idxOf?_toList [BEq α] {a : α} {l : Array α} :
   rcases l with ⟨l⟩
   simp
 
-/-! ### erase -/
+/-! ## erase -/
 
 @[simp, grind =] theorem toList_erase [BEq α] (l : Array α) (a : α) :
     (l.erase a).toList = l.toList.erase a := by
@@ -44,20 +48,20 @@ theorem toList_drop (as: Array α) (n : Nat) :
     (as.drop n).toList = as.toList.drop n := by
   simp only [drop, toList_extract, size_eq_length_toList, List.drop_eq_extract]
 
-/-! ### back -/
+/-! ## back -/
 
 @[simp] theorem back_push {xs : Array α} {x : α} : (xs.push x).back = x := by
   simp [back_eq_getElem]
 
-/-! ### set -/
+/-! ## set -/
 
-/-! ### map -/
+/-! ## map -/
 
-/-! ### mem -/
+/-! ## mem -/
 
-/-! ### insertAt -/
+/-! ## insertAt -/
 
-/-! ### extract -/
+/-! ## extract -/
 
 @[simp] theorem extract_empty_of_start_eq_stop {a : Array α} :
     a.extract i i = #[] := by grind
@@ -72,6 +76,6 @@ theorem extract_append_of_size_left_le_start {a b : Array α} (h : a.size ≤ i)
 theorem extract_eq_of_size_le_stop {a : Array α} (h : a.size ≤ j) :
     a.extract i j = a.extract i := by grind
 
-/-! ### swapIfInBounds -/
+/-! ## swapIfInBounds -/
 @[simp, grind =] theorem toList_swapIfInBounds {a : Array α} :
     (a.swapIfInBounds i j).toList = a.toList.swap i j := List.ext_getElem (by simp) (by grind)

@@ -216,7 +216,7 @@ def mkLambdaFVarsUsedOnly (fvars : Array Expr) (e : Expr) : MetaM (Array Expr ×
 
 /--
 Abstract proofs occurring in the expression.
-A proof is *abstracted* if it is of the form `f a b ...` where `a b ...` are bound variables
+A proof is _abstracted_ if it is of the form `f a b ...` where `a b ...` are bound variables
 (that is, they are variables that are not present in the initial local context)
 and where `f` contains no bound variables.
 In this form, `f` can be immediately lifted to be a local variable and generalized.
@@ -465,7 +465,7 @@ If a hypothesis is a proposition and a `let` binding, this will clear the value 
 
 If a hypothesis is a proposition that already appears in the local context, it will be eliminated.
 
-Only *nontrivial* proofs are generalized. These are proofs that aren't of the form `f a b ...`
+Only _nontrivial_ proofs are generalized. These are proofs that aren't of the form `f a b ...`
 where `f` is atomic and `a b ...` are bound variables.
 These sorts of proofs cannot be meaningfully generalized, and also these are the sorts of proofs
 that are left in a term after generalization.
