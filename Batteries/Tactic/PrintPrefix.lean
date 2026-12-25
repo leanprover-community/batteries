@@ -97,7 +97,7 @@ the namespace `foo`.
 
 For example, the command below will print out definitions in the `List` namespace:
 
-```lean
+```
 #print prefix List
 ```
 
@@ -105,13 +105,13 @@ For example, the command below will print out definitions in the `List` namespac
 options for filtering names and formatting.   For example,
 `#print prefix` by default excludes internal names, but this can be controlled
 via config:
-```lean
+```
 #print prefix +internals List
 ```
 
 By default, `#print prefix` prints the type after each name.  This can be controlled
 by setting `showTypes` to `false`:
-```lean
+```
 #print prefix -showTypes List
 ```
 

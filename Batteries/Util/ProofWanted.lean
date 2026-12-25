@@ -29,12 +29,12 @@ instead, and the error includes a `Try this:` suggestion to that effect.
 
 There are two flavours of wanted declaration:
 
-* **Opaque holes** — a bodyless `def_wanted`/`theorem_wanted`/`instance_wanted` (and any
+* *Opaque holes* — a bodyless `def_wanted`/`theorem_wanted`/`instance_wanted` (and any
   `theorem_wanted`/`proof_wanted`/`instance_wanted`, with or without a body). These elaborate to a
   private placeholder `def foo binders : DefWanted T := ⟨⟩` (resp. `ProofWanted T`). A `❰foo❱`
   reference desugars to a fresh parameter binder of type `DefWanted.Val (@foo …)` (resp. `.Stmt`),
   so `foo` appears in the recorded type but is never inhabited.
-* **Transparent (derived) defs** — a `def_wanted` _with a body_. This elaborates to a genuine
+* *Transparent (derived) defs* — a `def_wanted` _with a body_. This elaborates to a genuine
   `@[reducible] def foo binders : DerivedWanted T := ⟨body⟩`, and `❰foo❱` _inlines_ it (projecting
   the carried value with `.val`), so `❰foo❱` is definitionally equal to `body`. This lets you build
   honest accessors and derived data on top of opaque holes — e.g. project a field out of a bundled
@@ -703,8 +703,8 @@ The syntax mirrors `theorem_wanted` but admits any `Sort` (not just `Prop`). It 
 including parametrised ones — `❰foo❱ x y` applies `foo`'s parameters. A body without any `❰…❱`
 reference is rejected with an actionable "Try this:" suggesting `def`.
 
-A **bodyless** `def_wanted` records an opaque placeholder of type `... → DefWanted type` (a hole). A
-`def_wanted` **with a body** is instead emitted as a genuine `@[reducible]` definition of type
+A *bodyless* `def_wanted` records an opaque placeholder of type `... → DefWanted type` (a hole). A
+`def_wanted` *with a body* is instead emitted as a genuine `@[reducible]` definition of type
 `... → DerivedWanted type` (carrying the body), so `❰foo❱` inlines it and is definitionally equal to
 its body — letting you derive honest accessors and data on top of opaque holes. The `DerivedWanted`
 wrapper keeps it from being used directly as a value of `type`; only `❰…❱` accesses it. Either
@@ -760,11 +760,11 @@ subsequent `theorem_wanted` / `def_wanted` / `instance_wanted` can use it via ty
 without an explicit `❰…❱` reference — matching the auto-availability of regular `instance`
 declarations.
 
-Inclusion is **on use** (like `variable [inst]`): a later declaration carries a `[d_…]` binder
+Inclusion is *on use* (like `variable [inst]`): a later declaration carries a `[d_…]` binder
 for an earlier `instance_wanted` only when its statement or body actually uses it. A declaration
 that does
 not need the instance does not carry it, so unrelated instances do not accumulate as a file grows.
-The registration is **module-scoped and order-sensitive**: only `instance_wanted`s declared earlier
+The registration is *module-scoped and order-sensitive*: only `instance_wanted`s declared earlier
 in the current file are candidates. Registrations persist across `section` / `namespace` boundaries
 within the file and are dropped at module boundaries (the placeholder defs are `private`, so
 nothing propagates to importers).

@@ -22,7 +22,7 @@ commonly useful when dealing with functions like `Classical.choose` that produce
 It is also useful to eliminate proof terms to handle issues with dependent types.
 
 For example:
-```lean
+```
 def List.nthLe {α} (l : List α) (n : Nat) (h : n < l.length) : α := l[n]
 example : List.nthLe [1, 2] 1 (by simp) = 2 := by
   -- ⊢ [1, 2].nthLe 1 ⋯ = 2
@@ -503,7 +503,7 @@ This can be controlled with the `maxDepth` configuration option,
 with `generalize_proofs (config := { maxDepth := 0 })` turning this feature off.
 
 For example:
-```lean
+```
 def List.nthLe {α} (l : List α) (n : Nat) (h : n < l.length) : α := l[n]
 example : List.nthLe [1, 2] 1 (by simp) = 2 := by
   -- ⊢ [1, 2].nthLe 1 ⋯ = 2
