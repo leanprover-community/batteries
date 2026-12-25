@@ -106,17 +106,17 @@ options for filtering names and formatting.   For example,
 `#print prefix` by default excludes internal names, but this can be controlled
 via config:
 ```lean
-#print prefix (config := {internals := true}) List
+#print prefix +internals List
 ```
 
 By default, `#print prefix` prints the type after each name.  This can be controlled
 by setting `showTypes` to `false`:
 ```lean
-#print prefix (config := {showTypes := false}) List
+#print prefix -showTypes List
 ```
 
 The complete set of flags can be seen in the documentation
-for `Lean.Elab.Command.PrintPrefixConfig`.
+for `Batteries.Tactic.PrintPrefixConfig`.
 -/
 elab (name := printPrefix) tk:"#print " colGt "prefix"
     cfg:Lean.Parser.Tactic.optConfig name:(ident)? : command => do

@@ -135,7 +135,7 @@ def patternFromConstructor (ctor : Name) (env : Environment) (suffix : String)
 /--
 Invoking tactic code action `Generate a list of alternatives for this match.` in the
 following:
-```lean
+```
 def myfun2 (n : Nat) : Nat :=
   match n
 ```
@@ -152,7 +152,7 @@ def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
 ```
 can be expanded into
-```
+```lean
 def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
   | none, 0 => _
@@ -163,13 +163,14 @@ def myfun3 (o : Option Bool) (m : Nat) : Nat :=
 If it makes sense to use at least one of the constructors with `@` (i.e. iff it has an
 implicit non-parameter argument) then we also show a codeaction that expands every such constructor
 with implicit arguments filled in with the syntax `implicitArg := implicitArg`.
-E.g. invoking `Generate a list of equations with implicit arguments for this match.` in
-the following
+E.g. given
 ```lean
 inductive TermWithImplicit (F : Nat → Type u) (α : Type w)
   | var (x : α) : TermWithImplicit F α
   | func {l : Nat} (f : F l) (ts : Fin l → TermWithImplicit F α) : TermWithImplicit F α
-
+```
+invoking `Generate a list of equations with implicit arguments for this match.` in
+```
 def myfun4 (t : TermWithImplicit F α) : Nat := by
   match t with
 ```

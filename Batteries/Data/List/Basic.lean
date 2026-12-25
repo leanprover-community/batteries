@@ -56,8 +56,8 @@ open Option Nat
 `after p xs` is the suffix of `xs` after the first element that satisfies
 `p`, not including that element.
 ```lean
-after      (· == 1) [0, 1, 2, 3] = [2, 3]
-drop_while (· != 1) [0, 1, 2, 3] = [1, 2, 3]
+example : [0, 1, 2, 3].after (· == 1) = [2, 3] := rfl
+example : [0, 1, 2, 3].dropWhile (· != 1) = [1, 2, 3] := rfl
 ```
 -/
 @[specialize] def after (p : α → Bool) : List α → List α
