@@ -58,6 +58,9 @@ These repositories are supported by Batteries maintainers to make sure that they
 
 Current cells include:
 
+* [fgdorais/batteries-blas](https://github.com/fgdorais/batteries-blas):
+  Basic Linear Algebra Subprograms written entirely in Lean, on unboxed scalar arrays.
+
 * [fgdorais/batteries-complex-float](https://github.com/fgdorais/batteries-complex-float):
   Complex floating-point numbers, following the semantics of C's `double complex` and `float complex`.
 
@@ -67,11 +70,26 @@ Current cells include:
 * [fgdorais/batteries-finite-streams](https://github.com/fgdorais/batteries-finite-streams):
   Finite streams, stream combinators and stream iterators.
 
+* [fgdorais/lean4-crmath](https://github.com/fgdorais/lean4-crmath):
+  Correctly rounded elementary functions for `Float` and `Float32`, in pure Lean.
+
 * [leanprover-community/batteries-cell-template](https://github.com/leanprover-community/batteries-cell-template):
   A template for creating new cells.
 
 * [leanprover-community/batteries-recycling](https://github.com/leanprover-community/batteries-recycling):
   Storage for obsolescent modules from Batteries.
+
+Half-cells follow the same toolchains and checks as cells, so they can also be safely imported along with Batteries and the other cells, but they don't require Batteries.
+Current half-cells include:
+
+* [fgdorais/lean4-mpn](https://github.com/fgdorais/lean4-mpn):
+  Verified multi-precision arithmetic, in the style of GMP's `mpn` functions.
+
+* [fgdorais/lean4-random](https://github.com/fgdorais/lean4-random):
+  Pseudorandom number generators.
+
+* [fgdorais/lean4-scalar-arrays](https://github.com/fgdorais/lean4-scalar-arrays):
+  Compact, unboxed arrays of machine integers and floats.
 
 The Batteries Cell Network is not yet open to external contributions.
 
