@@ -1,4 +1,6 @@
-module
+module -- deprecated_module: ignore
+
+public import Batteries.Data.Random.MersenneTwister
 
 deprecated_module
   "This module has been moved to the half-cell `fgdorais/lean4-random` as \
