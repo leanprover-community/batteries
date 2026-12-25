@@ -258,9 +258,9 @@ Here are some tips depending on the error raised by the linter:
          Try to fix the second one instead!
          (You can find it among the other simp lemmas the linter prints out!)
 
-  3. 'try_for tactic failed, timeout':
+  3. '`try_for` tactic failed, timeout':
      This typically means that there is a loop of simp lemmas.
-     Try to apply squeeze_simp to the right-hand side (removing this lemma from the simp set) to see
+     Try to apply `squeeze_simp` to the right-hand side (removing this lemma from the simp set) to see
      what lemmas might be causing the loop.
 
      Another trick is to `set_option trace.simplify.rewrite true` and

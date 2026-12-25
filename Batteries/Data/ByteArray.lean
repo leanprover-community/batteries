@@ -86,7 +86,7 @@ theorem get_extract_aux {a : ByteArray} {start stop} (h : i < (a.extract start s
 
 /-! ## ofFn -/
 
-/--- `ofFn f` with `f : Fin n → UInt8` returns the byte array whose `i`th element is `f i`. --/
+/-- `ofFn f` with `f : Fin n → UInt8` returns the byte array whose `i`th element is `f i`. -/
 @[inline] def ofFn (f : Fin n → UInt8) : ByteArray :=
   Fin.foldl n (fun acc i => acc.push (f i)) (emptyWithCapacity n)
 

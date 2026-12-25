@@ -140,7 +140,7 @@ def myfun2 (n : Nat) : Nat :=
   match n
 ```
 produces:
-```lean
+```lean +error
 def myfun2 (n : Nat) : Nat :=
   match n with
   | 0 => _
@@ -152,7 +152,7 @@ def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
 ```
 can be expanded into
-```lean
+```lean +error
 def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
   | none, 0 => _
@@ -175,7 +175,7 @@ def myfun4 (t : TermWithImplicit F α) : Nat := by
   match t with
 ```
 produces
-```lean
+```lean +error
 def myfun4 (t : TermWithImplicit F α) : Nat := by
   match t with
   | .var x => _
