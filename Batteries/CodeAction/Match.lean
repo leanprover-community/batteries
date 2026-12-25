@@ -132,6 +132,10 @@ def patternFromConstructor (ctor : Name) (env : Environment) (suffix : String)
       return str
 
 
+-- The examples below are elaborated, and their pattern variables are unused.
+section
+set_option linter.unusedVariables false
+
 /--
 Invoking tactic code action `Generate a list of alternatives for this match.` in the
 following:
@@ -291,3 +295,5 @@ def matchExpand : CommandCodeAction := fun CodeActionParams snap ctx node => do
              mkAction "Generate a list of equations with implicit arguments for this match." False]
   else
     return #[mkAction "Generate a list of equations for this match." True]
+
+end
