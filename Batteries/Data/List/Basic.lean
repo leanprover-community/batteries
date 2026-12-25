@@ -6,6 +6,10 @@ Authors: Leonardo de Moura
 
 module
 
+/-!
+# Definitions on `List`
+-/
+
 public section
 
 namespace List
@@ -52,8 +56,8 @@ open Option Nat
 `after p xs` is the suffix of `xs` after the first element that satisfies
 `p`, not including that element.
 ```lean
-after      (· == 1) [0, 1, 2, 3] = [2, 3]
-drop_while (· != 1) [0, 1, 2, 3] = [1, 2, 3]
+example : [0, 1, 2, 3].after (· == 1) = [2, 3] := rfl
+example : [0, 1, 2, 3].dropWhile (· != 1) = [1, 2, 3] := rfl
 ```
 -/
 @[specialize] def after (p : α → Bool) : List α → List α
@@ -638,7 +642,7 @@ where
     | [] => isTrue <| .singleton a
     | b :: l => haveI := (go b l); decidable_of_iff' _ isChain_cons_cons
 
-/-- **Deprecated:** Use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups` instead. -/
+/-- *Deprecated:* Use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups` instead. -/
 @[deprecated "use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups`" (since := "2026-01-03")]
 abbrev eraseDup [BEq α] : List α → List α := pwFilter (· != ·)
 

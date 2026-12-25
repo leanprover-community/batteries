@@ -22,13 +22,14 @@ commonly useful when dealing with functions like `Classical.choose` that produce
 It is also useful to eliminate proof terms to handle issues with dependent types.
 
 For example:
-```lean
-def List.nthLe {α} (l : List α) (n : ℕ) (_h : n < l.length) : α := sorry
+```
+def List.nthLe {α} (l : List α) (n : Nat) (h : n < l.length) : α := l[n]
 example : List.nthLe [1, 2] 1 (by simp) = 2 := by
   -- ⊢ [1, 2].nthLe 1 ⋯ = 2
   generalize_proofs h
   -- h : 1 < [1, 2].length
   -- ⊢ [1, 2].nthLe 1 h = 2
+  rfl
 ```
 
 The tactic is similar in spirit to `Lean.Meta.AbstractNestedProofs` in core.
@@ -216,7 +217,7 @@ def mkLambdaFVarsUsedOnly (fvars : Array Expr) (e : Expr) : MetaM (Array Expr ×
 
 /--
 Abstract proofs occurring in the expression.
-A proof is *abstracted* if it is of the form `f a b ...` where `a b ...` are bound variables
+A proof is _abstracted_ if it is of the form `f a b ...` where `a b ...` are bound variables
 (that is, they are variables that are not present in the initial local context)
 and where `f` contains no bound variables.
 In this form, `f` can be immediately lifted to be a local variable and generalized.
@@ -465,7 +466,7 @@ If a hypothesis is a proposition and a `let` binding, this will clear the value 
 
 If a hypothesis is a proposition that already appears in the local context, it will be eliminated.
 
-Only *nontrivial* proofs are generalized. These are proofs that aren't of the form `f a b ...`
+Only _nontrivial_ proofs are generalized. These are proofs that aren't of the form `f a b ...`
 where `f` is atomic and `a b ...` are bound variables.
 These sorts of proofs cannot be meaningfully generalized, and also these are the sorts of proofs
 that are left in a term after generalization.
@@ -502,13 +503,14 @@ This can be controlled with the `maxDepth` configuration option,
 with `generalize_proofs (config := { maxDepth := 0 })` turning this feature off.
 
 For example:
-```lean
-def List.nthLe {α} (l : List α) (n : ℕ) (_h : n < l.length) : α := sorry
+```
+def List.nthLe {α} (l : List α) (n : Nat) (h : n < l.length) : α := l[n]
 example : List.nthLe [1, 2] 1 (by simp) = 2 := by
   -- ⊢ [1, 2].nthLe 1 ⋯ = 2
   generalize_proofs h
   -- h : 1 < [1, 2].length
   -- ⊢ [1, 2].nthLe 1 h = 2
+  rfl
 ```
 -/
 elab (name := generalizeProofsElab) "generalize_proofs" config:Parser.Tactic.optConfig

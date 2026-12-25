@@ -10,7 +10,7 @@ import Batteries.Data.UInt
 public section
 
 /-!
-## Definitions on Arrays
+# Definitions on Arrays
 
 This file contains various definitions on `Array`. It does not contain
 proofs about these definitions, those are contained in other files in `Batteries.Data.Array`.
@@ -182,7 +182,7 @@ proceeds from `start` (inclusive) to `stop` (exclusive), so no folding occurs un
 By default, the entire array is folded.
 
 Examples:
-```lean example
+```
 example [Monad m] (f : α → β → m α) :
     Array.scanlM f x₀ #[a, b, c] = (do
       let x₁ ← f x₀ a
@@ -192,7 +192,7 @@ example [Monad m] (f : α → β → m α) :
     := by simp [scanlM, scanlM.loop]
 ```
 
-```lean example
+```
 example [Monad m] (f : α → β → m α) :
     Array.scanlM f x₀ #[a, b, c] (start := 1) (stop := 3) = (do
       let x₁ ← f x₀ b
@@ -308,7 +308,7 @@ proceeds from `start` (exclusive) to `stop` (inclusive), so no folding occurs un
 By default, the entire array is folded.
 
 Examples:
-```lean example
+```
 example [Monad m] (f : α → β → m β) :
     Array.scanrM f x₀ #[a, b, c] = (do
       let x₁ ← f c x₀
@@ -318,7 +318,7 @@ example [Monad m] (f : α → β → m β) :
     := by simp [scanrM, scanrM.loop]
 ```
 
-```lean example
+```
 example [Monad m] (f : α → β → m β) :
     Array.scanrM f x₀ #[a, b, c] (start := 3) (stop := 1) = (do
       let x₁ ← f c x₀

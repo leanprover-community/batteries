@@ -7,6 +7,10 @@ module
 
 meta import Batteries.Tactic.Alias
 
+/-!
+# Basic logic lemmas
+-/
+
 public section
 
 instance {f : α → β} [DecidablePred p] : DecidablePred (p ∘ f) :=
