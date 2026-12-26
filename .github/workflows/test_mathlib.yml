@@ -130,6 +130,15 @@ jobs:
           grep -qE '^[0-9a-f]{40}$'                    <<<"$BATTERIES_SHA" || { echo "::error::bad Batteries commit"; exit 1; }
           grep -qE '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' <<<"$HEAD_REPO"     || { echo "::error::bad head repository '$HEAD_REPO'"; exit 1; }
 
+          # Batteries CI builds the PR merged into main, but Mathlib builds the PR head.
+          # A head without the Batteries commit that Mathlib master uses fails there
+          # for reasons that have nothing to do with the PR.
+          MATHLIB_BATTERIES="$(gh api repos/leanprover-community/mathlib4/contents/lake-manifest.json \
+            -H 'Accept: application/vnd.github.raw' --jq '.packages[] | select(.name == "batteries") | .rev')"
+          if [ "$(gh api "repos/$GH_REPO/compare/$MATHLIB_BATTERIES...$BATTERIES_SHA" --jq .behind_by)" != 0 ]; then
+            skip "The PR head $BATTERIES_SHA lacks the Batteries commit $MATHLIB_BATTERIES that Mathlib uses. Merge \`main\` into the PR branch."
+          fi
+
           {
             echo "number=$PR_NUMBER"
             echo "state=open"
