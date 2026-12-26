@@ -18,9 +18,13 @@ namespace Batteries.CodeAction
 open Lean Meta Elab Server RequestM CodeAction
 
 
-/-- Filter for the info-nodes to find the match-nodes. -/
+/-- Filter for the info-nodes to find the match-nodes.
+
+Only considers `match` terms with original source info, so macro-generated
+matches (e.g. from `@fun` or equation compilers) are ignored. -/
 def isMatchTerm : Info → Bool
-  | .ofTermInfo i => i.stx.isOfKind ``Lean.Parser.Term.match
+  | .ofTermInfo i =>
+    i.stx.isOfKind ``Lean.Parser.Term.match && (i.stx.getHeadInfo matches .original ..)
   | _ => false
 
 /-- Returns the String.range that encompasses `match e (with)`. -/
@@ -128,15 +132,19 @@ def patternFromConstructor (ctor : Name) (env : Environment) (suffix : String)
       return str
 
 
+-- The examples below are elaborated, and their pattern variables are unused.
+section
+set_option linter.unusedVariables false
+
 /--
 Invoking tactic code action `Generate a list of alternatives for this match.` in the
 following:
-```lean
+```
 def myfun2 (n : Nat) : Nat :=
   match n
 ```
 produces:
-```lean
+```lean +error
 def myfun2 (n : Nat) : Nat :=
   match n with
   | 0 => _
@@ -148,7 +156,7 @@ def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
 ```
 can be expanded into
-```
+```lean +error
 def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
   | none, 0 => _
@@ -159,18 +167,19 @@ def myfun3 (o : Option Bool) (m : Nat) : Nat :=
 If it makes sense to use at least one of the constructors with `@` (i.e. iff it has an
 implicit non-parameter argument) then we also show a codeaction that expands every such constructor
 with implicit arguments filled in with the syntax `implicitArg := implicitArg`.
-E.g. invoking `Generate a list of equations with implicit arguments for this match.` in
-the following
+E.g. given
 ```lean
 inductive TermWithImplicit (F : Nat → Type u) (α : Type w)
   | var (x : α) : TermWithImplicit F α
   | func {l : Nat} (f : F l) (ts : Fin l → TermWithImplicit F α) : TermWithImplicit F α
-
+```
+invoking `Generate a list of equations with implicit arguments for this match.` in
+```
 def myfun4 (t : TermWithImplicit F α) : Nat := by
   match t with
 ```
 produces
-```lean
+```lean +error
 def myfun4 (t : TermWithImplicit F α) : Nat := by
   match t with
   | .var x => _
@@ -286,3 +295,5 @@ def matchExpand : CommandCodeAction := fun CodeActionParams snap ctx node => do
              mkAction "Generate a list of equations with implicit arguments for this match." False]
   else
     return #[mkAction "Generate a list of equations for this match." True]
+
+end

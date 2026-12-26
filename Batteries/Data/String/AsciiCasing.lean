@@ -36,7 +36,7 @@ where
     | _, _ => false
 
 /--
-Bool-valued comparison of two `String`s for *ASCII*-case insensitive equality.
+Bool-valued comparison of two `String`s for _ASCII_-case insensitive equality.
 
 #eval "abc".beqCaseInsensitiveAsciiOnly "ABC" -- true
 #eval "cba".beqCaseInsensitiveAsciiOnly "ABC" -- false

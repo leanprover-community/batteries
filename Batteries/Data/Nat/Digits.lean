@@ -114,7 +114,7 @@ public def toFinDigitsRev (n base : Nat) : List (Fin base) :=
     Fin.ofNat base n :: toFinDigitsRev (n / base) base
 decreasing_by exact Nat.div_lt_self (by omega) (by omega)
 
-/-! ### Lemmas -/
+/-! ## Lemmas -/
 
 public theorem toFinDigitsRev_eq_reverse_toFinDigits (n : Nat) :
     n.toFinDigitsRev base = (n.toFinDigits base).reverse := by
@@ -319,7 +319,7 @@ public theorem toFinDigits_ofFinDigits (h : 2 ≤ base) {l : List (Fin base)}
       toFinDigits_of_ne_zero h hd, Nat.div_eq_of_lt d.isLt, toFinDigits_zero]
     simp
 
-/-! ### Subquadratic implementations
+/-! ## Subquadratic implementations
 
 The definitions and theorems in the `Nat.Internal` namespace implement the functions above at
 runtime via `csimp`. They are public only because `csimp` requires it. They are not intended as part
