@@ -980,21 +980,137 @@ def zipWith₃ (f : α → β → γ → δ) : List α → List β → List γ �
   | x :: xs, y :: ys, z :: zs => f x y z :: zipWith₃ f xs ys zs
   | _, _, _ => []
 
+@[simp] theorem zipWith₃_nil_left {f : α → β → γ → δ} {ys : List β} {zs : List γ} :
+    zipWith₃ f [] ys zs = [] := (rfl)
+
+@[simp] theorem zipWith₃_nil_middle {f : α → β → γ → δ} {xs : List α} {zs : List γ} :
+    zipWith₃ f xs [] zs = [] := by
+  cases xs <;> rfl
+
+@[simp] theorem zipWith₃_nil_right {f : α → β → γ → δ} {xs : List α} {ys : List β} :
+    zipWith₃ f xs ys [] = [] := by
+  cases xs <;> cases ys <;> rfl
+
+@[simp] theorem zipWith₃_cons_cons_cons {f : α → β → γ → δ} {x : α} {xs : List α} {y : β}
+    {ys : List β} {z : γ} {zs : List γ} :
+    zipWith₃ f (x :: xs) (y :: ys) (z :: zs) = f x y z :: zipWith₃ f xs ys zs := (rfl)
+
+@[simp] theorem length_zipWith₃ {f : α → β → γ → δ} {xs : List α} {ys : List β} {zs : List γ} :
+    (zipWith₃ f xs ys zs).length = min xs.length (min ys.length zs.length) := by
+  induction xs generalizing ys zs with
+  | nil => simp
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp
+    | cons y ys =>
+      cases zs with
+      | nil => simp
+      | cons z zs => simp [ih]
+
+@[simp] theorem getElem_zipWith₃ {f : α → β → γ → δ} {xs : List α} {ys : List β} {zs : List γ}
+    {i : Nat} {h : i < (zipWith₃ f xs ys zs).length} :
+    (zipWith₃ f xs ys zs)[i] = f (xs[i]'(by simp at h; omega)) (ys[i]'(by simp at h; omega))
+      (zs[i]'(by simp at h; omega)) := by
+  induction xs generalizing ys zs i with
+  | nil => simp at h
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp at h
+    | cons y ys =>
+      cases zs with
+      | nil => simp at h
+      | cons z zs =>
+        cases i with
+        | zero => rfl
+        | succ i => exact ih
+
 /-- Quaternary version of `List.zipWith`. -/
 def zipWith₄ (f : α → β → γ → δ → ε) : List α → List β → List γ → List δ → List ε
   | x :: xs, y :: ys, z :: zs, u :: us => f x y z u :: zipWith₄ f xs ys zs us
   | _, _, _, _ => []
+
+@[simp] theorem zipWith₄_cons_cons_cons_cons {f : α → β → γ → δ → ε} {x : α} {xs : List α}
+    {y : β} {ys : List β} {z : γ} {zs : List γ} {u : δ} {us : List δ} :
+    zipWith₄ f (x :: xs) (y :: ys) (z :: zs) (u :: us) = f x y z u :: zipWith₄ f xs ys zs us := (rfl)
+
+@[simp] theorem length_zipWith₄ {f : α → β → γ → δ → ε} {xs : List α} {ys : List β}
+    {zs : List γ} {us : List δ} :
+    (zipWith₄ f xs ys zs us).length =
+      min xs.length (min ys.length (min zs.length us.length)) := by
+  induction xs generalizing ys zs us with
+  | nil => simp [zipWith₄]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [zipWith₄]
+    | cons y ys =>
+      cases zs with
+      | nil => simp [zipWith₄]
+      | cons z zs =>
+        cases us with
+        | nil => simp [zipWith₄]
+        | cons u us => simp [ih]
 
 /-- Quinary version of `List.zipWith`. -/
 def zipWith₅ (f : α → β → γ → δ → ε → ζ) : List α → List β → List γ → List δ → List ε → List ζ
   | x :: xs, y :: ys, z :: zs, u :: us, v :: vs => f x y z u v :: zipWith₅ f xs ys zs us vs
   | _, _, _, _, _ => []
 
+@[simp] theorem zipWith₅_cons_cons_cons_cons_cons {f : α → β → γ → δ → ε → ζ} {x : α} {xs : List α}
+    {y : β} {ys : List β} {z : γ} {zs : List γ} {u : δ} {us : List δ} {v : ε} {vs : List ε} :
+    zipWith₅ f (x :: xs) (y :: ys) (z :: zs) (u :: us) (v :: vs) =
+      f x y z u v :: zipWith₅ f xs ys zs us vs := (rfl)
+
+@[simp] theorem length_zipWith₅ {f : α → β → γ → δ → ε → ζ} {xs : List α} {ys : List β}
+    {zs : List γ} {us : List δ} {vs : List ε} :
+    (zipWith₅ f xs ys zs us vs).length =
+      min xs.length (min ys.length (min zs.length (min us.length vs.length))) := by
+  induction xs generalizing ys zs us vs with
+  | nil => simp [zipWith₅]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [zipWith₅]
+    | cons y ys =>
+      cases zs with
+      | nil => simp [zipWith₅]
+      | cons z zs =>
+        cases us with
+        | nil => simp [zipWith₅]
+        | cons u us =>
+          cases vs with
+          | nil => simp [zipWith₅]
+          | cons v vs => simp [ih]
+
 /-- An auxiliary function for `List.mapWithPrefixSuffix`. -/
 -- TODO(Mario): tail recursive
 def mapWithPrefixSuffixAux {α β} (f : List α → α → List α → β) : List α → List α → List β
   | _, [] => []
   | prev, h :: t => f prev h t :: mapWithPrefixSuffixAux f (prev.concat h) t
+
+@[simp] theorem mapWithPrefixSuffixAux_nil {f : List α → α → List α → β} {prev : List α} :
+    mapWithPrefixSuffixAux f prev [] = [] := (rfl)
+
+@[simp] theorem mapWithPrefixSuffixAux_cons {f : List α → α → List α → β} {prev : List α}
+    {h : α} {t : List α} :
+    mapWithPrefixSuffixAux f prev (h :: t) = f prev h t :: mapWithPrefixSuffixAux f (prev.concat h) t := (rfl)
+
+@[simp] theorem length_mapWithPrefixSuffixAux {f : List α → α → List α → β} {prev l : List α} :
+    (mapWithPrefixSuffixAux f prev l).length = l.length := by
+  induction l generalizing prev with
+  | nil => rfl
+  | cons h t ih => simp [ih]
+
+@[simp] theorem getElem_mapWithPrefixSuffixAux {f : List α → α → List α → β} {prev l : List α}
+    {i : Nat} {hi : i < (mapWithPrefixSuffixAux f prev l).length} :
+    (mapWithPrefixSuffixAux f prev l)[i] =
+      f (prev ++ l.take i) (l[i]'(by simpa using hi)) (l.drop (i + 1)) := by
+  induction l generalizing prev i with
+  | nil => simp at hi
+  | cons h t ih =>
+    cases i with
+    | zero => simp
+    | succ i =>
+      simp only [mapWithPrefixSuffixAux_cons, getElem_cons_succ, ih, concat_eq_append,
+        take_succ_cons, drop_succ_cons, append_assoc, singleton_append]
 
 /--
 `List.mapWithPrefixSuffix f l` maps `f` across a list `l`.
@@ -1006,6 +1122,18 @@ Example: if `f : list Nat → Nat → list Nat → β`,
 def mapWithPrefixSuffix {α β} (f : List α → α → List α → β) (l : List α) : List β :=
   mapWithPrefixSuffixAux f [] l
 
+@[simp] theorem mapWithPrefixSuffix_nil {f : List α → α → List α → β} :
+    mapWithPrefixSuffix f [] = [] := (rfl)
+
+@[simp] theorem length_mapWithPrefixSuffix {f : List α → α → List α → β} {l : List α} :
+    (mapWithPrefixSuffix f l).length = l.length :=
+  length_mapWithPrefixSuffixAux
+
+@[simp] theorem getElem_mapWithPrefixSuffix {f : List α → α → List α → β} {l : List α}
+    {i : Nat} {hi : i < (mapWithPrefixSuffix f l).length} :
+    (mapWithPrefixSuffix f l)[i] = f (l.take i) (l[i]'(by simpa using hi)) (l.drop (i + 1)) := by
+  simp [mapWithPrefixSuffix]
+
 /--
 `List.mapWithComplement f l` is a variant of `List.mapWithPrefixSuffix`
 that maps `f` across a list `l`.
@@ -1016,6 +1144,18 @@ Example: if `f : Nat → list Nat → β`, `List.mapWithComplement f [1, 2, 3]` 
 -/
 def mapWithComplement {α β} (f : α → List α → β) : List α → List β :=
   mapWithPrefixSuffix fun pref a suff => f a (pref ++ suff)
+
+@[simp] theorem mapWithComplement_nil {f : α → List α → β} :
+    mapWithComplement f [] = [] := (rfl)
+
+@[simp] theorem length_mapWithComplement {f : α → List α → β} {l : List α} :
+    (mapWithComplement f l).length = l.length :=
+  length_mapWithPrefixSuffix
+
+@[simp] theorem getElem_mapWithComplement {f : α → List α → β} {l : List α}
+    {i : Nat} {hi : i < (mapWithComplement f l).length} :
+    (mapWithComplement f l)[i] = f (l[i]'(by simpa using hi)) (l.eraseIdx i) := by
+  simp [mapWithComplement, eraseIdx_eq_take_drop_succ]
 
 /--
 Map each element of a `List` to an action, evaluate these actions in order,
