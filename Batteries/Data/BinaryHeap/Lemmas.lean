@@ -11,6 +11,10 @@ import all Batteries.Data.BinaryHeap.Basic
 import Batteries.Classes.Order
 import Batteries.Data.Vector.Lemmas
 
+/-!
+# Lemmas about `BinaryHeap`
+-/
+
 namespace Batteries.BinaryHeap
 
 /-- If maxChild returns none, there are no children in bounds. -/
@@ -64,7 +68,7 @@ theorem WF.Children.of_ge_maxChild [Ord α] [Std.TransOrd α] {a : Vector α sz}
     <;> (first | apply maxChild_ge_left | apply maxChild_ge_right)
     <;> assumption
 
-/-! ### heapifyDown related lemmas -/
+/-! ## heapifyDown related lemmas -/
 section heapifyDown
 
 /-- When maxChild returns none, heapifyDown is the identity. -/
@@ -213,7 +217,7 @@ theorem heapifyDown_wf [Ord α] [Std.TransOrd α] {a : Vector α sz} {i : Fin sz
 
 end heapifyDown
 
-/-! ### heapifyUp related lemmas -/
+/-! ## heapifyUp related lemmas -/
 section heapifyUp
 
 /-- heapifyUp fixes the heap when the only violation is at i
@@ -274,7 +278,7 @@ public theorem popMax_perm [Ord α] {heap : BinaryHeap α} (h : 0 < heap.size) :
     rcases heap with ⟨⟨_ | ⟨_, _ | _⟩⟩⟩ <;> simp_all
     rfl
 
-/-- When max returns some, the value equals arr[0]. -/
+/-- When max returns some, the value equals `arr[0]`. -/
 theorem max_eq_arr_zero [Ord α] {heap : BinaryHeap α} (h : heap.max = some x) :
     x = heap.arr[0]'(size_pos_of_max h) := by
   rw [max, Array.getElem?_eq_getElem (size_pos_of_max h)] at h

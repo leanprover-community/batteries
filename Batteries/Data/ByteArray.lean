@@ -5,6 +5,10 @@ Authors: François G. Dorais
 -/
 module
 
+/-!
+# Lemmas about `ByteArray`
+-/
+
 public section
 
 namespace ByteArray
@@ -16,16 +20,16 @@ instance : DecidableEq ByteArray :=
 
 theorem getElem_eq_data_getElem (a : ByteArray) (h : i < a.size) : a[i] = a.data[i] := rfl
 
-/-! ### uget/uset -/
+/-! ## uget/uset -/
 
 @[simp] theorem uset_eq_set (a : ByteArray) {i : USize} (h : i.toNat < a.size) (v : UInt8) :
     a.uset i v h = a.set i.toNat v := rfl
 
-/-! ### empty -/
+/-! ## empty -/
 
 @[simp] theorem data_mkEmpty (cap) : (emptyWithCapacity cap).data = #[] := rfl
 
-/-! ### push -/
+/-! ## push -/
 
 @[simp] theorem get_push_eq (a : ByteArray) (x : UInt8) : (a.push x)[a.size] = x :=
   Array.getElem_push_eq ..
@@ -34,30 +38,30 @@ theorem get_push_lt (a : ByteArray) (x : UInt8) (i : Nat) (h : i < a.size) :
     (a.push x)[i]'(size_push .. ▸ Nat.lt_succ_of_lt h) = a[i] :=
   Array.getElem_push_lt ..
 
-/-! ### set -/
+/-! ## set -/
 
 @[simp] theorem size_set (a : ByteArray) (i : Fin a.size) (v : UInt8) :
     (a.set i v).size = a.size :=
-  Array.size_set ..
+  Array.size_set (h := i.2)
 
 @[simp] theorem get_set_eq (a : ByteArray) (i : Fin a.size) (v : UInt8) : (a.set i v)[i.val] = v :=
-  Array.getElem_set_self _
+  Array.getElem_set_self i.2
 
 theorem get_set_ne (a : ByteArray) (i : Fin a.size) (v : UInt8) (hj : j < a.size) (h : i.val ≠ j) :
     (a.set i v)[j]'(a.size_set .. ▸ hj) = a[j] :=
-  Array.getElem_set_ne (h := h) ..
+  Array.getElem_set_ne (h := h) (h' := i.2) ..
 
 theorem set_set (a : ByteArray) (i : Fin a.size) (v v' : UInt8) :
     (a.set i v).set i v' = a.set i v' :=
-  ByteArray.ext <| Array.set_set ..
+  ByteArray.ext <| Array.set_set (h := i.2) ..
 
-/-! ### copySlice -/
+/-! ## copySlice -/
 
 @[simp] theorem data_copySlice (a i b j len exact) :
   (copySlice a i b j len exact).data = b.data.extract 0 j ++ a.data.extract i (i + len)
     ++ b.data.extract (j + min len (a.data.size - i)) b.data.size := rfl
 
-/-! ### append -/
+/-! ## append -/
 
 theorem get_append_left {a b : ByteArray} (hlt : i < a.size)
     (h : i < (a ++ b).size := size_append .. ▸ Nat.lt_of_lt_of_le hlt (Nat.le_add_right ..)) :
@@ -69,7 +73,7 @@ theorem get_append_right {a b : ByteArray} (hle : a.size ≤ i) (h : i < (a ++ b
     (a ++ b)[i] = b[i - a.size] := by
   simp [getElem_eq_data_getElem]; exact Array.getElem_append_right hle
 
-/-! ### extract -/
+/-! ## extract -/
 
 theorem get_extract_aux {a : ByteArray} {start stop} (h : i < (a.extract start stop).size) :
     start + i < a.size := by
@@ -80,9 +84,9 @@ theorem get_extract_aux {a : ByteArray} {start stop} (h : i < (a.extract start s
     (a.extract start stop)[i] = a[start+i]'(get_extract_aux h) := by
   simp [getElem_eq_data_getElem]
 
-/-! ### ofFn -/
+/-! ## ofFn -/
 
-/--- `ofFn f` with `f : Fin n → UInt8` returns the byte array whose `i`th element is `f i`. --/
+/-- `ofFn f` with `f : Fin n → UInt8` returns the byte array whose `i`th element is `f i`. -/
 @[inline] def ofFn (f : Fin n → UInt8) : ByteArray :=
   Fin.foldl n (fun acc i => acc.push (f i)) (emptyWithCapacity n)
 
@@ -107,7 +111,7 @@ theorem ofFn_succ (f : Fin (n+1) → UInt8) :
 @[simp] theorem getElem_ofFn (f : Fin n → UInt8) (i) (h : i < (ofFn f).size) :
     (ofFn f)[i] = f ⟨i, size_ofFn f ▸ h⟩ := get_ofFn f ⟨i, h⟩
 
-/-! ### map/mapM -/
+/-! ## map/mapM -/
 
 /--
 Unsafe optimized implementation of `mapM`.

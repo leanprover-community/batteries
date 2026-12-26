@@ -19,7 +19,7 @@ Prove basic results about `List.scanl`, `List.scanr`, `List.scanlM` and `List.sc
 
 namespace List
 
-/-! ### partialSums/partialProd -/
+/-! ## partialSums/partialProd -/
 
 @[simp, grind =]
 theorem length_partialSums [Add α] [Zero α] {l : List α} :
@@ -122,7 +122,7 @@ theorem take_partialProds [Mul α] [One α] {l : List α} :
     l.partialProds.take (i+1) = (l.take i).partialProds := by
   simp [partialProds, take_scanl]
 
-/-! ### flatten -/
+/-! ## flatten -/
 
 theorem length_flatten_mem_partialSums_map_length (L : List (List α)) :
     L.flatten.length ∈ (L.map length).partialSums := by

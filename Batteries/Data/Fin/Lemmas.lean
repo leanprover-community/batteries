@@ -5,7 +5,13 @@ Authors: Mario Carneiro
 -/
 module
 
+meta import Batteries.Tactic.Alias
+
 public import Batteries.Data.Fin.Basic
+
+/-!
+# Lemmas about `Fin`
+-/
 
 public section
 
@@ -13,12 +19,12 @@ namespace Fin
 
 attribute [norm_cast] val_last
 
-/-! ### rev -/
+/-! ## rev -/
 
 -- Forward port of lean4#11065
 attribute [grind =] rev_lt_rev rev_le_rev rev_rev
 
-/-! ### foldl/foldr -/
+/-! ## foldl/foldr -/
 
 theorem foldl_assoc {op : α → α → α} [ha : Std.Associative op] {f : Fin n → α} {a₁ a₂} :
     foldl n (fun x i => op x (f i)) (op a₁ a₂) = op a₁ (foldl n (fun x i => op x (f i)) a₂) := by
@@ -32,11 +38,13 @@ theorem foldr_assoc {op : α → α → α} [ha : Std.Associative op] {f : Fin n
   haveI : Std.Associative (flip op) := ⟨fun a b c => (ha.assoc c b a).symm⟩
   exact foldl_assoc (op := flip op)
 
-/-! ### clamp -/
+/-! ## clamp -/
 
-@[simp] theorem coe_clamp (n m : Nat) : (clamp n m : Nat) = min n m := rfl
+@[simp, grind =] theorem val_clamp (n m : Nat) : (clamp n m : Nat) = min n m := rfl
 
-/-! ### sum -/
+@[deprecated (since := "2026-11-29")] alias coe_clamp := val_clamp
+
+/-! ## sum -/
 
 @[simp, grind =]
 theorem sum_zero [Zero α] [Add α] (x : Fin 0 → α) :
@@ -52,7 +60,7 @@ theorem sum_eq_sum_map_finRange [Zero α] [Add α] (x : Fin n → α) :
     Fin.sum x = (List.finRange n |>.map x).sum := by
   simp only [Fin.sum, foldr_eq_finRange_foldr, List.sum, List.foldr_map]
 
-/-! ### prod -/
+/-! ## prod -/
 
 @[simp, grind =]
 theorem prod_zero [One α] [Mul α] (x : Fin 0 → α) :
@@ -68,7 +76,7 @@ theorem prod_eq_prod_map_finRange [One α] [Mul α] (x : Fin n → α) :
     Fin.prod x = (List.finRange n |>.map x).prod := by
   simp only [Fin.prod, foldr_eq_finRange_foldr, List.prod, List.foldr_map]
 
-/-! ### countP -/
+/-! ## countP -/
 
 @[simp, grind =] theorem countP_zero (p : Fin 0 → Bool) : Fin.countP p = 0 := by
   simp [Fin.countP]
@@ -97,7 +105,7 @@ theorem countP_le (p : Fin n → Bool) : Fin.countP p ≤ n := by
     · exact ih ..
     · exact Bool.toNat_le ..
 
-/-! ### findSome? -/
+/-! ## findSome? -/
 
 @[simp] theorem findSome?_zero {f : Fin 0 → Option α} : findSome? f = none := by simp [findSome?]
 
@@ -189,7 +197,7 @@ theorem findSome?_eq_findSome?_finRange (f : Fin n → Option α) :
     rw [findSome?_succ, List.finRange_succ, List.findSome?_cons]
     cases f 0 <;> simp [ih, List.findSome?_map, Function.comp_def]
 
-/-! ### findSomeRev? -/
+/-! ## findSomeRev? -/
 
 @[simp]
 theorem findSome?_rev {f : Fin n → Option α} : findSome? (f ·.rev) = findSomeRev? f := rfl
@@ -262,7 +270,7 @@ theorem bind_findSomeRev?_guard_isSome {f : Fin n → Option α} :
     simp only [Option.bind_eq_some_iff, findSomeRev?_eq_some_iff, Option.guard_eq_some_iff]
     grind
 
-/-! ### find? -/
+/-! ## find? -/
 
 theorem find?_zero {p : Fin 0 → Bool} : find? p = none := by simp
 
@@ -329,7 +337,7 @@ theorem find?_rev {p : Fin n → Bool} : find? (p ·.rev) = (findRev? p).map rev
 theorem map_rev_findRev? {p : Fin n → Bool} : (findRev? (p ·.rev)).map rev = find? p := by
   simp only [← find?_rev, rev_rev]
 
-/-! ### findRev? -/
+/-! ## findRev? -/
 
 theorem findRev?_zero {p : Fin 0 → Bool} : findRev? p = none := by grind
 
@@ -401,19 +409,51 @@ theorem find?_eq_findRev?_iff {p : Fin n → Bool} : find? p = findRev? p ↔
     ∀ i j, p i = true → p j = true → i = j := by
   cases h : findRev? p <;> grind
 
-/-! ### divNat / modNat / mkDivMod -/
+/-! ## divNat / modNat / mkDivMod -/
 
-@[simp] theorem coe_divNat (i : Fin (m * n)) : (i.divNat : Nat) = i / n := rfl
+@[simp, grind =] theorem coe_divNat (i : Fin (m * n)) : (i.divNat : Nat) = i / n := rfl
 
-@[simp] theorem coe_modNat (i : Fin (m * n)) : (i.modNat : Nat) = i % n := rfl
+@[simp, grind =] theorem coe_modNat (i : Fin (m * n)) : (i.modNat : Nat) = i % n := rfl
 
-@[simp] theorem coe_mkDivMod (i : Fin m) (j : Fin n) : (mkDivMod i j : Nat) = n * i + j := rfl
+@[simp, grind =] theorem coe_mkDivMod (i : Fin m) (j : Fin n) :
+    (mkDivMod i j : Nat) = i.val.mkDivMod j := rfl
 
-@[simp] theorem divNat_mkDivMod (i : Fin m) (j : Fin n) : (mkDivMod i j).divNat = i := by
-  ext; simp [Nat.mul_add_div (Nat.zero_lt_of_lt j.is_lt)]
+theorem ext_divNat_modNat {a b : Fin (m * n)} (h0 : a.divNat = b.divNat)
+    (h1 : a.modNat = b.modNat) : a = b :=
+  Fin.ext <| Nat.ext_div_mod (congrArg val h0) (congrArg val h1)
 
-@[simp] theorem modNat_mkDivMod (i : Fin m) (j : Fin n) : (mkDivMod i j).modNat = j := by
-  ext; simp [Nat.mod_eq_of_lt]
+theorem ext_divNat_modNat_iff {a b : Fin (m * n)} :
+    a = b ↔ a.divNat = b.divNat ∧ a.modNat = b.modNat := by
+  simp [Fin.ext_iff, n.ext_div_mod_iff a]
 
-@[simp] theorem divNat_mkDivMod_modNat (k : Fin (m * n)) :
-    mkDivMod k.divNat k.modNat = k := by ext; simp [Nat.div_add_mod]
+theorem lt_divNat_modNat_iff {a b : Fin (m * n)} :
+    a < b ↔ a.divNat < b.divNat ∨ a.divNat = b.divNat ∧ a.modNat < b.modNat := by
+  simp [Fin.lt_def, Fin.ext_iff, n.lt_div_mod_iff a]
+
+theorem le_divNat_modNat_iff {a b : Fin (m * n)} :
+    a ≤ b ↔ a.divNat < b.divNat ∨ a.divNat = b.divNat ∧ a.modNat ≤ b.modNat := by
+  simp [Fin.lt_def, Fin.le_def, Fin.ext_iff, n.le_div_mod_iff a]
+
+@[simp, grind =] theorem divNat_mkDivMod (i : Fin m) (j : Fin n) : (mkDivMod i j).divNat = i :=
+  Fin.ext <| Nat.div_mkDivMod _ _
+
+@[simp, grind =] theorem modNat_mkDivMod (i : Fin m) (j : Fin n) : (mkDivMod i j).modNat = j :=
+  Fin.ext <| Nat.mod_mkDivMod _ _
+
+@[simp, grind =] theorem mkDivMod_divNat_modNat (k : Fin (m * n)) :
+    k.divNat.mkDivMod k.modNat = k :=
+  ext_divNat_modNat (divNat_mkDivMod ..) (modNat_mkDivMod ..)
+
+@[deprecated (since := "2026-11-19")] alias divNat_mkDivMod_modNat := mkDivMod_divNat_modNat
+
+@[simp] theorem mkDivMod_inj {i₁ i₂ : Fin m} {j₁ j₂ : Fin n} :
+    mkDivMod i₁ j₁ = mkDivMod i₂ j₂ ↔ i₁ = i₂ ∧ j₁ = j₂ := by
+  simp [ext_divNat_modNat_iff]
+
+@[simp] theorem mkDivMod_lt_mkDivMod_iff {i₁ i₂ : Fin m} {j₁ j₂ : Fin n} :
+    mkDivMod i₁ j₁ < mkDivMod i₂ j₂ ↔ i₁ < i₂ ∨ i₁ = i₂ ∧ j₁ < j₂ := by
+  simp [lt_divNat_modNat_iff]
+
+@[simp] theorem mkDivMod_le_mkDivMod_iff {i₁ i₂ : Fin m} {j₁ j₂ : Fin n} :
+    mkDivMod i₁ j₁ ≤ mkDivMod i₂ j₂ ↔ i₁ < i₂ ∨ i₁ = i₂ ∧ j₁ ≤ j₂ := by
+  simp [le_divNat_modNat_iff]

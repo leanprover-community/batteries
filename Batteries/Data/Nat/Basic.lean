@@ -32,6 +32,11 @@ def strongRecMeasure (f : α → Nat) {motive : α → Sort _}
   ind x fun y _ => strongRecMeasure f ind y
 termination_by f x
 
+theorem strongRecMeasure_eq (f : α → Nat) {motive : α → Sort _}
+    (ind : ∀ x, (∀ y, f y < f x → motive y) → motive x) (x : α) :
+    strongRecMeasure f ind x = ind x fun y _ => strongRecMeasure f ind y := by
+  rw [strongRecMeasure]
+
 /--
   Simple diagonal recursor for `Nat`
 -/
@@ -97,3 +102,7 @@ Construct a natural number from a sequence of bits using little endian conventio
 
 -- Forward port of lean4#10739
 instance {n : Nat} : NeZero (n^0) := ⟨Nat.one_ne_zero⟩
+
+/-- Compute the element of Nat with quotient `i : Nat` and remainder `j : Fin n` when
+divided by `n`.  -/
+@[expose] def mkDivMod (i : Nat) {n : Nat} (j : Fin n) : Nat := n * i + j
