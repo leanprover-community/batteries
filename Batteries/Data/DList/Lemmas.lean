@@ -50,6 +50,12 @@ theorem toList_cons (x : α) (l : DList α) : toList (cons x l) = x :: toList l 
 theorem toList_push (x : α) (l : DList α) : toList (push l x) = toList l ++ [x] := by
   simp only [toList, push]; rw [invariant]
 
+theorem toList_join (xs : List (DList α)) :
+    toList (DList.join xs) = (xs.map toList).flatten := by
+  induction xs with
+  | nil => simp [DList.join, toList_empty]
+  | cons x xs ih => simp [DList.join, toList_append, ih]
+
 @[simp]
 theorem singleton_eq_ofThunk {α : Type _} {a : α} : singleton a = ofThunk [a] :=
   rfl
