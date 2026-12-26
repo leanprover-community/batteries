@@ -1,0 +1,1 @@
+{"declarations":[],"imports":["Lean.Fmt.Core","Lean.Fmt.FmtM","Lean.Fmt.Formatters","Lean.Fmt.Util"],"instances":[],"name":"Lean.Fmt"}

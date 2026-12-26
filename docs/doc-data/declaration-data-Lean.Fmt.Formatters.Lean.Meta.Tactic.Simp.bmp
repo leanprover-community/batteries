@@ -1,0 +1,1 @@
+{"declarations":[],"imports":["Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.BuiltinSimprocs","Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp.RegisterCommand"],"instances":[],"name":"Lean.Fmt.Formatters.Lean.Meta.Tactic.Simp"}
