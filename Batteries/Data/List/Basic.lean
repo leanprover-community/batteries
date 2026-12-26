@@ -40,10 +40,10 @@ is identified, it is removed from `l₂`, so elements are counted with multiplic
   | _, [] => []
   | a :: l₁, l₂ => if l₂.elem a then a :: List.bagInter l₁ (l₂.erase a) else List.bagInter l₁ l₂
 
-/-- Computes the difference of `l₁` and `l₂`, by removing each element of `l₂` from `l₁`. -/
+/-- Computes the difference of `l₁` and `l₂`, by removing each element in `l₂` from `l₁`. -/
 @[expose] protected def diff {α} [BEq α] : List α → List α → List α
   | l, [] => l
-  | l₁, a :: l₂ => if l₁.elem a then List.diff l₁ (l₂.erase a) l₂ else List.diff l₁ l₂
+  | l₁, a :: l₂ => if l₁.elem a then List.diff (l₁.erase a) l₂ else List.diff l₁ l₂
 
 open Option Nat
 
@@ -171,7 +171,7 @@ where
 
 /-- Tail-recursive version of `takeD`. -/
 @[expose] def takeDTR (n : Nat) (l : List α) (dflt : α) : List α := go n l #[] where
-  /-- Auxiliary for `takeDTR`: `takeDTR.go n l acc = acc.toList ++ takeD n l dflt`. -/
+  /-- Auxiliary for `takeDTR`: `takeDTR.go dflt n l acc = acc.toList ++ takeD n l dflt`. -/
   go : Nat → List α → Array α → List α
   | n+1, x :: xs, acc => go n xs (acc.push x)
   | 0, _, acc => acc.toList
@@ -215,6 +215,7 @@ less than `start + l.length`).
 -/
 @[expose] def foldrIdx {α : Type u} {β : Type v} (f : Nat → α → β → β) (init : β) :
     (l : List α) → (start : Nat := 0) → β
+  | [], _ => init
   | a :: l, s => f s a (foldrIdx f init l (s + 1))
 
 /-- A tail-recursive version of `foldrIdx`. -/
@@ -234,8 +235,8 @@ equal to `s` and less than `l.length + s`).  -/
   foldrIdx (fun i a is => bif p a then i :: is else is) [] l start
 
 /--
-Returns the elements of `l` that satisfy `p` together with their indexes in `l` added to an
-optional parameter `start`. The returned list is ordered by index.
+Returns the elements of `l` that satisfy `p` together with their indexes in
+`l` added to an optional parameter `start`. The returned list is ordered by index.
 We have `l.findIdxsValues p s = (l.findIdxs p s).zip (l.filter p)`.
 -/
 @[expose, inline]
@@ -286,7 +287,7 @@ countPBefore (· < 3) [5, 1, 3, 2, 4, 0, 1, 4] 5 = 2
 -/
 @[expose] def countPBefore (p : α → Bool) (xs : List α) (i : Nat) : Nat := go xs i 0 where
   /-- Auxiliary for `countPBefore`: `countPBefore.go p l i acc = countPBefore p l i + acc`. -/
-  @[specialize] go : List α → Nat → Array α → List α
+  @[specialize] go : (xs : List α) → (i : Nat) → (s : Nat) → Nat
   | _ :: _, 0, s => s
   | a :: xs, i + 1, s => bif p a then go xs i (s + 1) else go xs i s
   | [], _, s => s
@@ -335,7 +336,7 @@ def initsTR (l : List α) : List (List α) :=
 /--
 `tails l` is the list of terminal segments of `l`.
 ```
-tails [1, 2, 3] = [[1], [2, 3], [3], []]
+tails [1, 2, 3] = [[1, 2, 3], [2, 3], [3], []]
 ```
 -/
 @[expose, simp] def tails : List α → List (List α)
@@ -358,7 +359,7 @@ def tailsTR (l : List α) : List (List α) := go l #[] where
 
 /--
 `sublists' l` is the list of all (non-contiguous) sublists of `l`.
-It differs from `sublists` only in the order of appearance of the elements;
+It differs from `sublists` only in the order of appearance of the sublists;
 `sublists'` uses the first element of the list as the MSB,
 `sublists` uses the first element of the list as the LSB.
 ```
@@ -459,8 +460,7 @@ def transpose (l : List (List α)) : List (List α) := (l.foldr go #[]).toList w
   If the new list is too short, the later lists are unchanged, and if it is too long
   the array is extended:
   ```
-  go [a] #[l₁, l₂, l₃] = #[a::l₁, b::l₂, c::l₃]
-  go [a, b] #[l₁, l₂, l₃] = #[a::l₁, b::l₂]
+  go [a] #[l₁, l₂, l₃] = #[a::l₁, l₂, l₃]
   go [a, b, c, d] #[l₁, l₂, l₃] = #[a::l₁, b::l₂, c::l₃, [d]]
   ```
   -/
@@ -504,7 +504,7 @@ theorem sections_eq_nil_of_isEmpty : ∀ {L}, L.any isEmpty → @sections α L =
 
 /--
 `extractP p l` returns a pair of an element `a` of `l` satisfying the predicate
-`p`, and `l`, with `a` removed. If no such element exists it returns `(none, l)`.
+`p`, and `l`, with `a` removed. If there is no such element `a` it returns `(none, l)`.
 -/
 @[expose] def extractP (p : α → Bool) (l : List α) : Option α × List α := go l #[] where
   /-- Auxiliary for `extractP`:
@@ -534,7 +534,7 @@ def product (l₁ : List α) (l₂ : List β) : List (α × β) := l₁.flatMap 
 
 /-- Optimized version of `product`. -/
 def productTR (l₁ : List α) (l₂ : List β) : List (α × β) :=
-  l₁.foldl (fun acc a => l₂.foldl (fun acc b => acc.push b) acc) #[] |>.toList
+  l₁.foldl (fun acc a => l₂.foldl (fun acc b => acc.push (a, b)) acc) #[] |>.toList
 
 @[csimp] theorem product_eq_productTR : @product = @productTR := by
   funext α β l₁ l₂; simp only [product, productTR]
@@ -757,7 +757,7 @@ zipWithLeft' prod.mk [1] ['a', 'b'] = ([(1, some 'a')], ['b'])
     (as : List α) (bs : List β) : List γ × List β := go as bs #[] where
   /-- Auxiliary for `zipWithLeft'TR`: `zipWithLeft'TR.go l acc = acc.toList ++ zipWithLeft' l`. -/
   go : List α → List β → Array γ → List γ × List β
-  | [], bs => (acc.toList, bs)
+  | [], bs, acc => (acc.toList, bs)
   | as, [], acc => (as.foldl (fun acc a => acc.push (f a none)) acc |>.toList, [])
   | a :: as, b :: bs, acc => go as bs (acc.push (f a (some b)))
 
@@ -786,8 +786,8 @@ def zipWithRight' (f : Option α → β → γ) (as : List α) (bs : List β) : 
 
 /--
 Left-biased version of `List.zip`. `zipLeft' as bs` returns the list of
-pairs `(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `bs` is shorter than `as`,
-the remaining `aᵢ` are paired with `none`. Also returns the remaining `bs`.
+pairs `(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `bs` is shorter than `as`, the
+remaining `aᵢ` are paired with `none`. Also returns the remaining `bs`.
 ```
 zipLeft' [1, 2] ['a'] = ([(1, some 'a'), (2, none)], [])
 zipLeft' [1] ['a', 'b'] = ([(1, some 'a')], ['b'])
@@ -799,11 +799,12 @@ def zipLeft' : List α → List β → List (α × Option β) × List β := zipW
 
 /--
 Right-biased version of `List.zip`. `zipRight' as bs` returns the list of
-pairs `(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `as` is shorter than `bs`,
-the remaining `bᵢ` are paired with `none`. Also returns the remaining `as`.
+pairs `(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `as` is shorter than `bs`, the
+remaining `bᵢ` are paired with `none`. Also returns the remaining `as`.
 ```
-zipRight' [1, 2] ['a'] = ([(some 1, 'a'), (none, 'b')], [])
+zipRight' [1] ['a', 'b'] = ([(some 1, 'a'), (none, 'b')], [])
 zipRight' [1, 2] ['a'] = ([(some 1, 'a')], [2])
+zipRight' = zipWithRight' prod.mk
 ```
 -/
 @[expose, inline]
@@ -847,39 +848,36 @@ pair `aᵢ ∈ as` and `bᵢ ‌∈ bs`. If `as` is shorter than `bs`, `f` is ap
 `none` for the remaining `bᵢ`.
 ```
 zipWithRight prod.mk [1, 2] ['a'] = [(some 1, 'a')]
-zipWithRight prod.mk [1, 2] ['a', 'b'] = [(some 1, 'a')]
+zipWithRight prod.mk [1] ['a', 'b'] = [(some 1, 'a'), (none, 'b')]
 zipWithRight f as bs = (zipWithRight' f as bs).fst
 ```
 -/
-@[expose, inline]
-def zipWithRight (f : Option α → β → γ) (as : List α) (bs : List β) : List γ :=
+@[expose, inline] def zipWithRight (f : Option α → β → γ) (as : List α) (bs : List β) : List γ :=
   zipWithLeft (flip f) bs as
 
 /--
-Left-biased version of `List.zip`. `zipLeft as bs` returns the list of
-pairs `(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `bs` is shorter than `as`,
-the remaining `aᵢ` are paired with `none`.
+Left-biased version of `List.zip`. `zipLeft as bs` returns the list of pairs
+`(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `bs` is shorter than `as`, the
+remaining `aᵢ` are paired with `none`.
 ```
-zipLeft [1, 2] ['a'] = [(1, some 'a')]
-zipLeft [1, 2] ['a', 'b'] = [(1, some 'a')]
+zipLeft [1, 2] ['a'] = [(1, some 'a'), (2, none)]
+zipLeft [1] ['a', 'b'] = [(1, some 'a')]
 zipLeft = zipWithLeft prod.mk
 ```
 -/
-@[expose, inline]
-def zipLeft : List α → List β → List (Option α × β) := zipWithLeft Prod.mk
+@[expose, inline] def zipLeft : List α → List β → List (α × Option β) := zipWithLeft Prod.mk
 
 /--
-Right-biased version of `List.zip`. `zipRight as bs` returns the list of
-pairs `(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `as` is shorter than `bs`,
-the remaining `bᵢ` are paired with `none`.
+Right-biased version of `List.zip`. `zipRight as bs` returns the list of pairs
+`(aᵢ, bᵢ)` for `aᵢ ∈ as` and `bᵢ ∈ bs`. If `as` is shorter than `bs`, the
+remaining `bᵢ` are paired with `none`.
 ```
 zipRight [1, 2] ['a'] = [(some 1, 'a')]
-zipRight [1, 2] ['a', 'b'] = [(some 1, 'a')]
+zipRight [1] ['a', 'b'] = [(some 1, 'a'), (none, 'b')]
 zipRight = zipWithRight prod.mk
 ```
 -/
-@[expose, inline]
-def zipRight : List α → List β → List (Option α × β) := zipWithRight Prod.mk
+@[expose, inline] def zipRight : List α → List β → List (Option α × β) := zipWithRight Prod.mk
 
 /--
 If all elements of `xs` are `some xᵢ`, `allSome xs` returns the `xᵢ`. Otherwise
@@ -1012,8 +1010,7 @@ def mapWithPrefixSuffix {α β} (f : List α → α → List α → β) (l : Lis
 that maps `f` across a list `l`.
 For each `a ∈ l` with `l = pref ++ [a] ++ suff`, `a` is mapped to `f a (pref ++ suff)`,
 i.e., the list input to `f` is `l` with `a` removed.
-Example: if `f : Nat → list Nat → list Nat → β`,
-`List.mapWithComplement f [1, 2, 3]` will produce the list
+Example: if `f : Nat → list Nat → β`, `List.mapWithComplement f [1, 2, 3]` will produce the list
 `[f 1 [2, 3], f 2 [1, 3], f 3 [1, 2]]`.
 -/
 def mapWithComplement {α β} (f : α → List α → β) : List α → List β :=
@@ -1084,7 +1081,7 @@ using the Knuth-Morris-Pratt algorithm as implemented in `Batteries.Data.List.Ma
 @[expose] def dropInfix? [BEq α] (l i : List α) : Option (List α × List α) :=
   go l []
 where
-  /-- Inner loop for `dropInfix`. -/
+  /-- Inner loop for `dropInfix?`. -/
   go : List α → List α → Option (List α × List α)
   | [], acc => if i.isEmpty then some (acc.reverse, []) else none
   | a :: as, acc => match (a :: as).dropPrefix? i with
@@ -1118,7 +1115,7 @@ element, or `v` itself (with `xs` unchanged) if `i` is out of bounds. -/
 @[expose] def swapAt (xs : List α) (i : Nat) (v : α) : α × List α := (xs[i]?.getD v, xs.set i v)
 
 /-- Tail-recursive version of `swapAt`. -/
-@[inline] def swapAtTR (l : List α) (i : Nat) (v : α) : List α := go l i #[] where
+@[inline] def swapAtTR (l : List α) (i : Nat) (v : α) : α × List α := go l i #[] where
   /-- Inner loop for `swapAtTR`. -/
   @[specialize] go : List α → Nat → Array α → α × List α
   | [], _, _ => (v, l)
