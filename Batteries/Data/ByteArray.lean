@@ -145,3 +145,113 @@ def mapM [Monad m] (a : ByteArray) (f : UInt8 → m UInt8) : m ByteArray := do
 @[inline]
 def map (a : ByteArray) (f : UInt8 → UInt8) : ByteArray :=
   mapM (m:=Id) a f
+
+private theorem forIn_range'_mapM [Monad m] [LawfulMonad m] (f : UInt8 → m UInt8) :
+    ∀ (pre suf : List UInt8) (r : ByteArray),
+      r.data.toList = pre ++ suf →
+      forIn (List.range' pre.length suf.length 1) r
+        (fun i r => do
+          let y ← f r[i]!
+          pure (.yield (r.set! i y))) =
+      (fun ys => ByteArray.mk (pre ++ ys).toArray) <$> suf.mapM f
+  | pre, [], r, hr => by
+    have hmk : r = ByteArray.mk pre.toArray := by
+      apply ByteArray.ext
+      apply Array.toList_inj.mp
+      simpa using hr
+    simp [hmk]
+  | pre, x :: xs, r, hr => by
+    have hlt : pre.length < r.size := by
+      have : r.size = (pre ++ x :: xs).length := by
+        rw [ByteArray.size, ← Array.length_toList, hr]
+      simp [this]
+    have hget : r[pre.length]! = x := by
+      rw [getElem!_pos r pre.length hlt, getElem_eq_data_getElem, ← Array.getElem_toList]
+      simp [hr]
+    have hset (y : UInt8) : (r.set! pre.length y).data.toList = (pre ++ [y]) ++ xs := by
+      have : (r.set! pre.length y).data = r.data.setIfInBounds pre.length y := rfl
+      rw [this, Array.toList_setIfInBounds, hr]
+      simp [List.set_append_right]
+    simp only [List.length_cons, List.range'_succ, List.forIn_cons, hget, List.mapM_cons,
+      map_eq_pure_bind, bind_assoc, pure_bind]
+    congr 1
+    funext y
+    have ih := forIn_range'_mapM f (pre ++ [y]) xs (r.set! pre.length y) (hset y)
+    simp only [List.length_append, List.length_singleton] at ih
+    rw [ih]
+    simp only [map_eq_pure_bind, List.append_assoc, List.cons_append, List.nil_append]
+
+theorem mapM_eq_mk_mapM [Monad m] [LawfulMonad m] (a : ByteArray) (f : UInt8 → m UInt8) :
+    a.mapM f = ByteArray.mk <$> a.data.mapM f := by
+  unfold mapM
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
+    Nat.add_sub_cancel, Nat.div_one]
+  have h := forIn_range'_mapM (m := m) f [] a.data.toList a (by simp)
+  simp only [List.length_nil, Array.length_toList, List.nil_append] at h
+  rw [show a.size = a.data.size from rfl, h, Array.mapM_eq_mapM_toList, ← comp_map]
+  simp only [bind_pure, Function.comp_def]
+
+@[simp] theorem data_mapM [Monad m] [LawfulMonad m] (a : ByteArray) (f : UInt8 → m UInt8) :
+    ByteArray.data <$> a.mapM f = a.data.mapM f := by
+  rw [mapM_eq_mk_mapM, ← comp_map]
+  exact id_map _
+
+@[simp] theorem mapM_empty [Monad m] [LawfulMonad m] (f : UInt8 → m UInt8) :
+    empty.mapM f = pure empty := by
+  rw [mapM_eq_mk_mapM]
+  change ByteArray.mk <$> Array.mapM f #[] = pure { data := #[] }
+  rw [Array.mapM_eq_mapM_toList]
+  change ByteArray.mk <$> List.toArray <$> List.mapM f [] = pure { data := #[] }
+  simp only [List.mapM_nil, map_pure]
+
+@[simp] theorem data_map (a : ByteArray) (f : UInt8 → UInt8) :
+    (a.map f).data = a.data.map f := by
+  have h := data_mapM (m := Id) a f
+  change (a.map f).data = a.data.mapM (m := Id) f at h
+  rw [h, Array.mapM_eq_mapM_toList]
+  change (a.data.toList.mapM (m := Id) f).toArray = a.data.map f
+  rw [show (a.data.toList.mapM (m := Id) f) = a.data.toList.map f from List.mapM_pure]
+  apply Array.toList_inj.mp
+  simp
+
+@[simp] theorem mapM_pure [Monad m] [LawfulMonad m] (a : ByteArray) (f : UInt8 → UInt8) :
+    a.mapM (fun b => (pure (f b) : m UInt8)) = pure (a.map f) := by
+  rw [mapM_eq_mk_mapM, Array.mapM_pure, map_pure, ← data_map]
+
+@[simp] theorem size_map (a : ByteArray) (f : UInt8 → UInt8) : (a.map f).size = a.size := by
+  rw [size, data_map, Array.size_map, size]
+
+@[simp] theorem get_map (a : ByteArray) (f : UInt8 → UInt8) (i : Fin (a.map f).size) :
+    (a.map f).get i = f (a.get (i.cast (size_map a f))) := by
+  simp [get, Fin.cast]
+
+@[simp] theorem getElem_map (a : ByteArray) (f : UInt8 → UInt8) (i : Nat)
+    (h : i < (a.map f).size) :
+    (a.map f)[i] = f (a[i]'(size_map a f ▸ h)) :=
+  get_map a f ⟨i, h⟩
+
+@[simp] theorem map_empty (f : UInt8 → UInt8) : empty.map f = empty := by
+  ext <;> simp
+
+@[simp] theorem map_id (a : ByteArray) : a.map id = a := by
+  ext <;> simp
+
+@[simp] theorem map_id' (a : ByteArray) : a.map (fun b => b) = a :=
+  map_id a
+
+theorem map_map (a : ByteArray) (f g : UInt8 → UInt8) :
+    (a.map f).map g = a.map (g ∘ f) := by
+  ext <;> simp
+
+@[simp] theorem map_push (a : ByteArray) (x : UInt8) (f : UInt8 → UInt8) :
+    (a.push x).map f = (a.map f).push (f x) := by
+  ext <;> simp
+
+@[simp] theorem map_append (a b : ByteArray) (f : UInt8 → UInt8) :
+    (a ++ b).map f = a.map f ++ b.map f := by
+  ext <;> simp
+
+theorem map_ofFn (f : Fin n → UInt8) (g : UInt8 → UInt8) :
+    (ofFn f).map g = ofFn (g ∘ f) := by
+  apply ByteArray.ext
+  simp [Array.map_ofFn]
