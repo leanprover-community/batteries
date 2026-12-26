@@ -32,7 +32,7 @@ Returns the first minimal element among `d` and elements of the array.
 If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered (in addition to `d`).
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMinWith [ord : Ord α]
     (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   xs.foldl (init := d) (start := start) (stop := stop) fun min x =>
@@ -46,7 +46,7 @@ Find the first minimal element of an array. If the array is empty, `d` is
 returned. If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered.
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMinD [ord : Ord α]
     (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   if h: start < xs.size ∧ start < stop then
@@ -62,7 +62,7 @@ Find the first minimal element of an array. If the array is empty, `none` is
 returned. If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered.
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMin? [ord : Ord α]
     (xs : Array α) (start := 0) (stop := xs.size) : Option α :=
   if h : start < xs.size ∧ start < stop then
@@ -75,7 +75,7 @@ Find the first minimal element of an array. If the array is empty, `default` is
 returned. If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered.
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMinI [ord : Ord α] [Inhabited α]
     (xs : Array α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinD default start stop
@@ -88,7 +88,7 @@ Returns the first maximal element among `d` and elements of the array.
 If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered (in addition to `d`).
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMaxWith [ord : Ord α]
     (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinWith (ord := ord.opposite) d start stop
@@ -101,7 +101,7 @@ Find the first maximal element of an array. If the array is empty, `d` is
 returned. If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered.
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMaxD [ord : Ord α]
     (xs : Array α) (d : α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinD (ord := ord.opposite) d start stop
@@ -114,7 +114,7 @@ Find the first maximal element of an array. If the array is empty, `none` is
 returned. If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered.
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMax? [ord : Ord α]
     (xs : Array α) (start := 0) (stop := xs.size) : Option α :=
   xs.rangeMin? (ord := ord.opposite) start stop
@@ -124,7 +124,7 @@ Find the first maximal element of an array. If the array is empty, `default` is
 returned. If `start` and `stop` are given, only the subarray `xs[start...stop]` is
 considered.
 -/
-@[inline]
+@[expose, inline]
 protected def rangeMaxI [ord : Ord α] [Inhabited α]
     (xs : Array α) (start := 0) (stop := xs.size) : α :=
   xs.rangeMinI (ord := ord.opposite) start stop
@@ -401,21 +401,22 @@ def scanr (f : α → β → β) (init : β) (as : Subarray α) : Array β :=
 /--
 Check whether a subarray is empty.
 -/
-@[inline]
+@[expose, inline]
 def isEmpty (as : Subarray α) : Bool :=
   as.start == as.stop
 
 /--
 Check whether a subarray contains a given element.
 -/
-@[inline]
+@[expose, inline]
 def contains [BEq α] (as : Subarray α) (a : α) : Bool :=
-  as.any (· == a)
+  as.any (a == ·)
 
 /--
 Remove the first element of a subarray. Returns the element and the remaining
 subarray, or `none` if the subarray is empty.
 -/
+@[expose]
 def popHead? (as : Subarray α) : Option (α × Subarray α) :=
   if h : as.start < as.stop
     then
