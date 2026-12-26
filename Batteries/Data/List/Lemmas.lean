@@ -6,6 +6,7 @@ Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, M
 module
 
 public import Batteries.Data.List.Basic
+import all Batteries.Data.List.Basic
 public import Batteries.Control.ForInStep.Basic
 import Batteries.Control.ForInStep.Lemmas
 meta import Batteries.Tactic.Alias
@@ -1578,3 +1579,202 @@ theorem getElem_swap {xs : List α} {i j k : Nat}
 
 @[simp, grind =] theorem swap_swap_flip {xs : List α} {i j : Nat} :
     (xs.swap i j).swap j i = xs := swap_comm.trans swap_swap
+
+/-! ## toChunks -/
+
+private theorem toChunks_go {n : Nat} (hn : 0 < n) :
+    ∀ (xs : List α) (acc₁ : Array α) (acc₂ : Array (List α)), acc₁.size ≤ n →
+      toChunks.go n xs acc₁ acc₂ =
+        if acc₁.size + xs.length < n then
+          (acc₂.push (acc₁.toList ++ xs)).toList
+        else
+          acc₂.toList ++
+            (acc₁.toList ++ xs.take (n - acc₁.size)) :: (xs.drop (n - acc₁.size)).toChunks n := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro acc₁ acc₂ h
+    simp only [toChunks.go, length_nil, Nat.add_zero, take_nil, drop_nil, append_nil]
+    split
+    · rfl
+    · have : acc₁.size = n := by omega
+      cases n with
+      | zero => omega
+      | succ n => simp [toChunks]
+  | cons y ys ih =>
+    intro acc₁ acc₂ h
+    simp only [toChunks.go]
+    by_cases hf : acc₁.size = n
+    · simp only [hf, beq_self_eq_true, ↓reduceIte]
+      rw [ih _ _ (by simp; omega)]
+      have hc : ¬ n + (y :: ys).length < n := by simp
+      simp only [hc, ↓reduceIte, Nat.sub_self, take_zero, drop_zero, append_nil,
+        Array.mkEmpty_eq, Array.size_push, Array.size_empty, Array.toList_push, nil_append]
+      cases n with
+      | zero => omega
+      | succ n =>
+        have hy : (y :: ys).toChunks (n + 1) = toChunks.go (n + 1) ys #[y] #[] := rfl
+        rw [hy, ih _ _ (by simp)]
+        simp only [List.size_toArray, length_cons, length_nil, Nat.zero_add, Array.toList_push,
+          nil_append, Nat.add_sub_cancel]
+        split <;> simp
+    · have hb : (acc₁.size == n) = false := by simp [hf]
+      simp only [hb, Bool.false_eq_true, ↓reduceIte]
+      rw [ih _ _ (by simp; omega)]
+      simp only [Array.size_push, Array.toList_push, append_assoc, cons_append, nil_append,
+        length_cons]
+      by_cases hs : acc₁.size + 1 + ys.length < n
+      · rw [ite_eq_left hs, ite_eq_left (by omega)]
+      · rw [ite_eq_right hs, ite_eq_right (by omega)]
+        obtain ⟨k, hk⟩ : ∃ k, n - acc₁.size = k + 1 := ⟨n - acc₁.size - 1, by omega⟩
+        have hk' : n - (acc₁.size + 1) = k := by omega
+        rw [hk, hk', take_succ_cons, drop_succ_cons]
+
+private theorem toChunks_cons_eq {n : Nat} (hn : 0 < n) {xs : List α} (h : xs ≠ []) :
+    xs.toChunks n = xs.take n :: (xs.drop n).toChunks n := by
+  cases xs with
+  | nil => exact absurd rfl h
+  | cons x xs =>
+    cases n with
+    | zero => omega
+    | succ n =>
+      have hx : (x :: xs).toChunks (n + 1) = toChunks.go (n + 1) xs #[x] #[] := rfl
+      rw [hx, toChunks_go (Nat.succ_pos n) xs #[x] #[] (by simp)]
+      simp only [List.size_toArray, length_cons, length_nil, Nat.zero_add, Array.toList_push,
+        nil_append, take_succ_cons, drop_succ_cons]
+      split
+      · rw [take_of_length_le (by omega), drop_of_length_le (by omega)]
+        simp [toChunks]
+      · rfl
+
+@[simp] theorem toChunks_nil (n : Nat) : ([] : List α).toChunks n = [] := by
+  cases n <;> rfl
+
+theorem toChunks_zero {xs : List α} (h : xs ≠ []) : xs.toChunks 0 = [xs] := by
+  cases xs with
+  | nil => exact absurd rfl h
+  | cons x xs => rfl
+
+/-- One step of `toChunks`: the first chunk and the chunks of the rest. -/
+theorem toChunks_eq_take_cons {n : Nat} (hn : 0 < n) {xs : List α} (h : n ≤ xs.length) :
+    xs.toChunks n = xs.take n :: (xs.drop n).toChunks n :=
+  toChunks_cons_eq hn (ne_nil_of_length_pos (Nat.lt_of_lt_of_le hn h))
+
+theorem toChunks_of_length_le {n : Nat} {xs : List α} (h0 : xs ≠ []) (h : xs.length ≤ n) :
+    xs.toChunks n = [xs] := by
+  cases n with
+  | zero => exact toChunks_zero h0
+  | succ n =>
+    rw [toChunks_cons_eq (Nat.succ_pos n) h0, take_of_length_le h, drop_of_length_le h,
+      toChunks_nil]
+
+private theorem flatten_toChunks_of_pos {n : Nat} (hn : 0 < n) (xs : List α) :
+    (xs.toChunks n).flatten = xs := by
+  match xs with
+  | [] => simp
+  | x :: ys =>
+    rw [toChunks_cons_eq hn (cons_ne_nil x ys), flatten_cons,
+      flatten_toChunks_of_pos hn ((x :: ys).drop n), take_append_drop]
+termination_by xs.length
+decreasing_by simp only [length_drop, length_cons]; omega
+
+@[simp] theorem flatten_toChunks (n : Nat) (xs : List α) : (xs.toChunks n).flatten = xs := by
+  cases n with
+  | zero =>
+    cases xs with
+    | nil => simp
+    | cons x xs => simp [toChunks_zero (cons_ne_nil x xs)]
+  | succ n => exact flatten_toChunks_of_pos (Nat.succ_pos n) xs
+
+theorem length_toChunks {n : Nat} (hn : 0 < n) (xs : List α) :
+    (xs.toChunks n).length = (xs.length + n - 1) / n := by
+  match xs with
+  | [] => simp [Nat.div_eq_of_lt (Nat.sub_lt hn Nat.one_pos)]
+  | x :: ys =>
+    rw [toChunks_cons_eq hn (cons_ne_nil x ys), length_cons,
+      length_toChunks hn ((x :: ys).drop n), length_drop]
+    have h1 : (x :: ys).length + n - 1 = ys.length + n := by simp only [length_cons]; omega
+    rw [h1, Nat.add_div_right _ hn, Nat.add_right_cancel_iff]
+    by_cases hl : (x :: ys).length ≤ n
+    · rw [Nat.sub_eq_zero_of_le hl, Nat.div_eq_of_lt (by omega),
+        Nat.div_eq_of_lt (by simp at hl; omega)]
+    · have h2 : (x :: ys).length - n + n - 1 = ys.length := by simp at hl ⊢; omega
+      rw [h2]
+termination_by xs.length
+decreasing_by simp only [length_drop, length_cons]; omega
+
+private theorem length_pos_of_mem_toChunks_of_pos {n : Nat} (hn : 0 < n) {xs c : List α}
+    (h : c ∈ xs.toChunks n) : 0 < c.length := by
+  match xs with
+  | [] => simp at h
+  | x :: ys =>
+    rw [toChunks_cons_eq hn (cons_ne_nil x ys), mem_cons] at h
+    rcases h with h | h
+    · rw [h, length_take]
+      exact Nat.lt_min.mpr ⟨hn, by simp⟩
+    · exact length_pos_of_mem_toChunks_of_pos hn h
+termination_by xs.length
+decreasing_by simp only [length_drop, length_cons]; omega
+
+theorem length_pos_of_mem_toChunks {n : Nat} {xs c : List α} (h : c ∈ xs.toChunks n) :
+    0 < c.length := by
+  cases n with
+  | zero =>
+    cases xs with
+    | nil => simp at h
+    | cons x xs =>
+      rw [toChunks_zero (cons_ne_nil x xs), mem_singleton] at h
+      simp [h]
+  | succ n => exact length_pos_of_mem_toChunks_of_pos (Nat.succ_pos n) h
+
+theorem length_le_of_mem_toChunks {n : Nat} (hn : 0 < n) {xs c : List α}
+    (h : c ∈ xs.toChunks n) : c.length ≤ n := by
+  match xs with
+  | [] => simp at h
+  | x :: ys =>
+    rw [toChunks_cons_eq hn (cons_ne_nil x ys), mem_cons] at h
+    rcases h with h | h
+    · rw [h, length_take]
+      exact Nat.min_le_left _ _
+    · exact length_le_of_mem_toChunks hn h
+termination_by xs.length
+decreasing_by simp only [length_drop, length_cons]; omega
+
+private theorem length_getElem_toChunks_of_pos {n : Nat} (hn : 0 < n) {xs : List α} {i : Nat}
+    (hi : i + 1 < (xs.toChunks n).length) : (xs.toChunks n)[i].length = n := by
+  match xs with
+  | [] => simp at hi
+  | x :: ys =>
+    have hc := toChunks_cons_eq hn (cons_ne_nil x ys)
+    have hl : ((x :: ys).toChunks n).length = (((x :: ys).drop n).toChunks n).length + 1 := by
+      rw [hc, length_cons]
+    simp only [hc, getElem_cons]
+    cases i with
+    | zero =>
+      simp only [↓reduceDIte]
+      have hd : (x :: ys).drop n ≠ [] := by
+        intro he
+        rw [he, toChunks_nil, length_nil] at hl
+        omega
+      have hlen : n < (x :: ys).length := by
+        have := length_pos_iff.mpr hd
+        rw [length_drop] at this
+        omega
+      rw [length_take]
+      omega
+    | succ j =>
+      simp only [Nat.add_one_ne_zero, ↓reduceDIte, Nat.add_sub_cancel]
+      exact length_getElem_toChunks_of_pos hn (by omega)
+termination_by xs.length
+decreasing_by simp only [length_drop, length_cons]; omega
+
+theorem length_getElem_toChunks {n : Nat} {xs : List α} {i : Nat}
+    (hi : i + 1 < (xs.toChunks n).length) : (xs.toChunks n)[i].length = n := by
+  cases n with
+  | zero =>
+    cases xs with
+    | nil => simp at hi
+    | cons x xs =>
+      have h1 : ((x :: xs).toChunks 0).length = 1 := by rw [toChunks_zero (cons_ne_nil x xs)]; rfl
+      omega
+  | succ n => exact length_getElem_toChunks_of_pos (Nat.succ_pos n) hi
