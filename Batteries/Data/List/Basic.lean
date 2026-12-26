@@ -948,22 +948,21 @@ such that `(xs.toChunks n).join = xs`.
 [1, 2, 3, 4, 5, 6, 7, 8].toChunks 0 = [[1, 2, 3, 4, 5, 6, 7, 8]]
 ```
 -/
-def toChunks {α} : Nat → List α → List (List α)
+@[expose] def toChunks {α} : Nat → List α → List (List α)
   | _, [] => []
   | 0, xs => [xs]
-  | n, x :: xs =>
-    let rec
-    /-- Auxliary definition used to define `toChunks`.
-    `toChunks.go xs acc₁ acc₂` pushes elements into `acc₁` until it reaches size `n`,
-    then it pushes the resulting list to `acc₂` and continues until `xs` is exhausted. -/
-    go : List α → Array α → Array (List α) → List (List α)
-    | [], acc₁, acc₂ => acc₂.push acc₁.toList |>.toList
-    | x :: xs, acc₁, acc₂ =>
-      if acc₁.size == n then
-        go xs ((Array.mkEmpty n).push x) (acc₂.push acc₁.toList)
-      else
-        go xs (acc₁.push x) acc₂
-    go xs #[x] #[]
+  | n, x :: xs => go n xs #[x] #[]
+where
+  /-- Auxliary definition used to define `toChunks`.
+  `toChunks.go xs acc₁ acc₂` pushes elements into `acc₁` until it reaches size `n`,
+  then it pushes the resulting list to `acc₂` and continues until `xs` is exhausted. -/
+  @[simp] go (n : Nat) : List α → Array α → Array (List α) → List (List α)
+  | [], acc₁, acc₂ => acc₂.push acc₁.toList |>.toList
+  | x :: xs, acc₁, acc₂ =>
+    if acc₁.size == n then
+      go n xs ((Array.mkEmpty n).push x) (acc₂.push acc₁.toList)
+    else
+      go n xs (acc₁.push x) acc₂
 
 /-!
 We add some n-ary versions of `List.zipWith` for functions with more than two arguments.
