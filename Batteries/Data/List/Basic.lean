@@ -435,7 +435,7 @@ def all₂ (r : α → β → Bool) : List α → List β → Bool
     simp [all₂]
     exact nofun
 
-instance {R : α → α → Prop} [∀ a b, Decidable (R a b)] : ∀ l₁ l₂, Decidable (Forall₂ R l₁ l₂) :=
+instance {R : α → β → Prop} [∀ a b, Decidable (R a b)] : ∀ l₁ l₂, Decidable (Forall₂ R l₁ l₂) :=
   fun l₁ l₂ => decidable_of_iff (all₂ (R · ·) l₁ l₂) (by simp [all₂_eq_true])
 
 end Forall₂
