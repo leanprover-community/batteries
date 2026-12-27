@@ -145,7 +145,7 @@ theorem scanrM_map [Monad m] [LawfulMonad m] {f : α₁ → α₂ } {g: α₂ �
     (as.map f).scanrM g init = as.scanrM (fun a b => g (f a) b) init := by
   simp only [scanrM_eq_scanrM_toList, toList_map, List.scanrM_map]
 
-/-- ### Array.scanl -/
+/-! ## Array.scanl -/
 
 theorem scanl_eq_scanlM {f : β → α → β} {as: Array α} :
     as.scanl f init = (as.scanlM (m := Id) (pure <| f · ·) init).run := by
@@ -240,7 +240,7 @@ theorem back?_scanl {f : β → α → β} {as : Array α} :
 @[deprecated (since := "2026-05-19")]
 alias back_scanl? := back?_scanl
 
-/-! ### Array.scanr -/
+/-! ## Array.scanr -/
 
 theorem scanr_eq_scanrM {f : α → β → β} {as : Array α} :
     as.scanr f init = (as.scanrM (m := Id) (pure <| f · ·) init).run := by
