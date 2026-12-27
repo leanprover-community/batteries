@@ -71,7 +71,7 @@ info: G : Type u_1 → Type u_1 → {d_F : (k : Type u_1) → (F k).Val} → Der
 error: Type mismatch
   G
 has type
-  Type → Type → {d_F : (k : Type) → (F k).Val} → DerivedWanted Type
+  Type ?u.4 → Type ?u.4 → {d_F : (k : Type ?u.4) → (F k).Val} → DerivedWanted (Type ?u.4)
 but is expected to have type
   Type → Type
 -/
