@@ -14,7 +14,7 @@ public section
 /-!
 # Helper functions for using the simplifier.
 
-[TODO] Reunification of `mkSimpContext'` with core.
+TODO: Reunification of `mkSimpContext'` with core.
 -/
 
 namespace Lean

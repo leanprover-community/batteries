@@ -66,7 +66,7 @@ This is the dependent version of `Fin.foldlM`. -/
     (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (init : α 0) : m (α (last n)) :=
   loop 0 (Nat.zero_lt_succ n) init where
   /-- Inner loop for `Fin.dfoldlM`.
-    ```
+  ```
   Fin.foldM.loop n α f i h xᵢ = do
     let xᵢ₊₁ : α (i+1) ← f i xᵢ
     ...
