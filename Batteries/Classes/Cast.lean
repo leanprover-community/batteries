@@ -7,14 +7,14 @@ module
 
 public meta import Batteries.Util.LibraryNote
 
-@[expose] public section
+public section
 
 library_note «coercion into rings» /--
 Coercions such as `Nat.castCoe` that go from a concrete structure such as
 `Nat` to an arbitrary ring `R` should be set up as follows:
 ```lean
-instance : CoeTail Nat R where coe := ...
-instance : CoeHTCT Nat R where coe := ...
+instance [NatCast R] : CoeTail Nat R where coe := Nat.cast
+instance [NatCast R] : CoeHTCT Nat R where coe := Nat.cast
 ```
 
 It needs to be `CoeTail` instead of `Coe` because otherwise type-class

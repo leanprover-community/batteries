@@ -6,7 +6,6 @@ Authors: Kim Morrison, Gabriel Ebner, Floris van Doorn
 module
 
 public import Lean.Elab.Tactic.Simp
-public import Batteries.Tactic.OpenPrivate
 import all Lean.Elab.Tactic.Simp  -- for accessing `mkDischargeWrapper`
 
 
@@ -15,7 +14,7 @@ public section
 /-!
 # Helper functions for using the simplifier.
 
-[TODO] Reunification of `mkSimpContext'` with core.
+TODO: Reunification of `mkSimpContext'` with core.
 -/
 
 namespace Lean

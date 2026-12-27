@@ -5,14 +5,17 @@ Authors: François G. Dorais, Quang Dao
 -/
 module
 
-public import Batteries.Tactic.Alias
 public import Batteries.Data.Fin.Basic
 
-@[expose] public section
+/-!
+# Lemmas about `Fin` folds
+-/
+
+public section
 
 namespace Fin
 
-/-! ### dfoldrM -/
+/-! ## dfoldrM -/
 
 theorem dfoldrM_loop_zero [Monad m] (f : (i : Fin n) → α i.succ → m (α i.castSucc)) (x) :
     dfoldrM.loop n α f 0 h x = pure x := rfl
@@ -49,7 +52,7 @@ theorem dfoldrM_eq_foldrM [Monad m] [LawfulMonad m] (f : (i : Fin n) → α → 
 theorem dfoldr_eq_dfoldrM (f : (i : Fin n) → α i.succ → α i.castSucc) (x) :
     dfoldr n α f x = dfoldrM (m:=Id) n α f x := rfl
 
-/-! ### dfoldr -/
+/-! ## dfoldr -/
 
 @[simp] theorem dfoldr_zero (f : (i : Fin 0) → α i.succ → α i.castSucc) (x) :
     dfoldr 0 α f x = x := rfl
@@ -57,6 +60,7 @@ theorem dfoldr_eq_dfoldrM (f : (i : Fin n) → α i.succ → α i.castSucc) (x) 
 theorem dfoldr_succ (f : (i : Fin (n+1)) → α i.succ → α i.castSucc) (x) :
     dfoldr (n+1) α f x = f 0 (dfoldr n (α ∘ succ) (f ·.succ) x) := dfoldrM_succ ..
 
+set_option backward.isDefEq.respectTransparency false in
 theorem dfoldr_succ_last {n : Nat} {α : Fin (n+2) → Sort _}
     (f : (i : Fin (n+1)) → α i.succ → α i.castSucc) (x : α (last (n+1))) :
       dfoldr (n+1) α f x = dfoldr n (α ∘ castSucc) (f ·.castSucc) (f (last n) x) := by
@@ -70,17 +74,18 @@ theorem dfoldr_eq_foldr (f : (i : Fin n) → α → α) (x) :
   | zero => simp only [dfoldr_zero, foldr_zero]
   | succ n ih => simp only [dfoldr_succ, foldr_succ, Function.comp_def, ih]
 
-/-! ### dfoldlM -/
+/-! ## dfoldlM -/
 
 theorem dfoldlM_loop_lt [Monad m] (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (h : i < n) (x) :
     dfoldlM.loop n α f i (Nat.lt_add_right 1 h) x =
       (f ⟨i, h⟩ x) >>= (dfoldlM.loop n α f (i+1) (Nat.add_lt_add_right h 1)) := by
-  rw [dfoldlM.loop, dif_pos h]
+  rw [dfoldlM.loop, dite_eq_left h]
 
 theorem dfoldlM_loop_eq [Monad m] (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (x) :
     dfoldlM.loop n α f n (Nat.le_refl _) x = pure x := by
-  rw [dfoldlM.loop, dif_neg (Nat.lt_irrefl _)]; rfl
+  rw [dfoldlM.loop, dite_eq_right (Nat.lt_irrefl _)]; rfl
 
+set_option backward.isDefEq.respectTransparency false in
 @[simp] theorem dfoldlM_zero [Monad m] (f : (i : Fin 0) → α i.castSucc → m (α i.succ)) (x) :
     dfoldlM 0 α f x = pure x := by simp [dfoldlM, dfoldlM.loop]
 
@@ -95,7 +100,7 @@ theorem dfoldlM_loop [Monad m] (f : (i : Fin (n+1)) → α i.castSucc → m (α 
     cases Nat.le_antisymm (Nat.le_of_lt_succ h) (Nat.not_lt.1 h')
     rw [dfoldlM_loop_lt _ h]
     congr; funext
-    rw [dfoldlM_loop_eq, dfoldlM_loop_eq]; rfl
+    rw [dfoldlM_loop_eq, dfoldlM_loop_eq]
 
 theorem dfoldlM_succ [Monad m] (f : (i : Fin (n+1)) → α i.castSucc → m (α i.succ)) (x) :
     dfoldlM (n+1) α f x = f 0 x >>= (dfoldlM n (α ∘ succ) (f ·.succ ·) .) :=
@@ -109,7 +114,7 @@ theorem dfoldlM_eq_foldlM [Monad m] (f : (i : Fin n) → α → m α) (x : α) :
     simp only [dfoldlM_succ, foldlM_succ, Function.comp_apply, Function.comp_def]
     congr; ext; simp only [ih]
 
-/-! ### dfoldl -/
+/-! ## dfoldl -/
 
 @[simp] theorem dfoldl_zero (f : (i : Fin 0) → α i.castSucc → α i.succ) (x) :
     dfoldl 0 α f x = x := by simp [dfoldl, pure]
@@ -117,6 +122,7 @@ theorem dfoldlM_eq_foldlM [Monad m] (f : (i : Fin n) → α → m α) (x : α) :
 theorem dfoldl_succ (f : (i : Fin (n+1)) → α i.castSucc → α i.succ) (x) :
     dfoldl (n+1) α f x = dfoldl n (α ∘ succ) (f ·.succ ·) (f 0 x) := dfoldlM_succ ..
 
+set_option backward.isDefEq.respectTransparency false in
 theorem dfoldl_succ_last (f : (i : Fin (n+1)) → α i.castSucc → α i.succ) (x) :
     dfoldl (n+1) α f x = f (last n) (dfoldl n (α ∘ castSucc) (f ·.castSucc ·) x) := by
   rw [dfoldl_succ]
@@ -135,7 +141,7 @@ theorem dfoldl_eq_foldl (f : Fin n → α → α) (x : α) :
     simp only [dfoldl_succ, foldl_succ, Function.comp_apply, Function.comp_def]
     congr; simp only [ih]
 
-/-! ### `Fin.fold{l/r}{M}` equals `List.fold{l/r}{M}` -/
+/-! ## `Fin.fold{l/r}{M}` equals `List.fold{l/r}{M}` -/
 
 theorem foldl_eq_foldl_finRange (f : α → Fin n → α) (x) :
     foldl n f x = (List.finRange n).foldl f x := by

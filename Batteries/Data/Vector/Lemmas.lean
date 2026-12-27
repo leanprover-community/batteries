@@ -6,18 +6,22 @@ Authors: Shreyas Srinivas, François G. Dorais, Eric Wieser, Chad Sharp
 module
 
 public import Batteries.Data.Array.Basic
-public import Batteries.Data.Array.Scan
-public import Batteries.Data.List.Scan
 public import Batteries.Data.Vector.Basic
+import Batteries.Data.Array.Lemmas
+import Batteries.Data.Array.Scan
 
-@[expose] public section
+/-!
+# Lemmas about `Vector`
+-/
+
+public section
 
 namespace Vector
 
 theorem toArray_injective : ∀ {v w : Vector α n}, v.toArray = w.toArray → v = w
   | {..}, {..}, rfl => rfl
 
-/-! ### mk lemmas -/
+/-! ## mk lemmas -/
 
 @[simp] theorem get_mk (a : Array α) (h : a.size = n) (i) :
     (Vector.mk a h).get i = a[i] := rfl
@@ -28,7 +32,12 @@ theorem toArray_injective : ∀ {v w : Vector α n}, v.toArray = w.toArray → v
 @[simp] theorem uget_mk (a : Array α) (h : a.size = n) (i) (hi : i.toNat < n) :
     (Vector.mk a h).uget i hi = a.uget i (by simp [h, hi]) := rfl
 
-/-! ### tail lemmas -/
+/-! ## back lemmas -/
+
+@[simp] theorem back_push {xs : Vector α n} {x : α} : (xs.push x).back = x := by
+  simp [back_eq_getElem]
+
+/-! ## tail lemmas -/
 
 theorem tail_eq_of_zero {v : Vector α 0} : v.tail = #v[] := Vector.eq_empty
 
@@ -54,7 +63,7 @@ theorem toList_tail {v : Vector α n} :
       congr 1
       omega
 
-/-! ### getElem lemmas -/
+/-! ## getElem lemmas -/
 
 theorem getElem_tail {v : Vector α n} {i : Nat} (hi : i < n - 1) :
     v.tail[i] = v[i + 1] :=
@@ -63,9 +72,26 @@ theorem getElem_tail {v : Vector α n} {i : Nat} (hi : i < n - 1) :
     getElem_congr_coll tail_eq_of_ne_zero |>.trans <|
     getElem_eraseIdx (Nat.zero_lt_succ _) hi
 
-/-! ### get lemmas -/
+/-! ## get lemmas -/
 
 theorem get_eq_getElem (v : Vector α n) (i : Fin n) : v.get i = v[(i : Nat)] := rfl
+
+@[simp]
+theorem swap_same {v : Vector α n} {i : Nat} (hi : i < n) : v.swap i i hi hi = v := by
+  ext k hk
+  simp_all [getElem_swap]
+
+theorem last_cons_pop_perm {v : Vector α (n+1)} : (v[n] :: v.pop.toList).Perm v.toList := by
+  have hne : v.toList ≠ [] := by simp
+  have := (List.perm_append_singleton v[n] v.pop.toList).symm
+  grind [List.dropLast_concat_getLast]
+
+theorem swap_last_pop_perm {v : Vector α (n+1)} {i : Fin (n+1)} (hi : i.val < n) :
+    (v[i] :: (v.swap i n (by omega) (by omega) |>.pop).toList).Perm v.toList := by
+  simp only [Fin.getElem_fin]
+  rw [← getElem_swap_right]
+  apply last_cons_pop_perm.trans
+  exact swap_perm (by omega) (by omega) |>.toList
 
 @[simp] theorem get_push_last (v : Vector α n) (a : α) :
     (v.push a).get (Fin.last n) = a :=
@@ -100,7 +126,7 @@ theorem get_eq_getElem (v : Vector α n) (i : Fin n) : v.get i = v[(i : Nat)] :=
 theorem get_tail (v : Vector α (n + 1)) (i : Fin n) :
     v.tail.get i = v.get i.succ := getElem_tail _
 
-/-! ### finIdxOf? lemmas -/
+/-! ## finIdxOf? lemmas -/
 
 @[simp]
 theorem finIdxOf?_empty [BEq α] (v : Vector α 0) : v.finIdxOf? a = none := by
@@ -173,7 +199,7 @@ theorem toArray_scanrM [Monad m] [LawfulMonad m] {f : α → β → m β} {as : 
     Vector.toArray <$> as.scanrM f init = as.toArray.scanrM f init := by
   simp_all [scanrM, Array.scanrM, scanrM.loop_toArray]
 
-/-! ### scanlM/scanrM lemmas -/
+/-! ## scanlM/scanrM lemmas -/
 
 @[simp, grind =]
 theorem toList_scanlM [Monad m] [LawfulMonad m] {f : β → α → m β} {as : Vector α n} :
@@ -241,7 +267,7 @@ theorem scanrM_map [Monad m] [LawfulMonad m] {f : α₁ → α₂} {g : α₂ �
   rw [← _root_.map_inj_right toArray_inj.mp]
   simp only [toArray_scanrM, toArray_map, Array.scanrM_map]
 
-/-! ### scanl/scanr lemmas -/
+/-! ## scanl/scanr lemmas -/
 
 theorem scanl_eq_scanlM {f : β → α → β} {as : Vector α n} :
     as.scanl f init = (as.scanlM (m := Id) (pure <| f · ·) init).run := by
