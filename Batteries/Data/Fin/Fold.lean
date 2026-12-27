@@ -7,11 +7,15 @@ module
 
 public import Batteries.Data.Fin.Basic
 
+/-!
+# Lemmas about `Fin` folds
+-/
+
 public section
 
 namespace Fin
 
-/-! ### dfoldrM -/
+/-! ## dfoldrM -/
 
 theorem dfoldrM_loop_zero [Monad m] (f : (i : Fin n) → α i.succ → m (α i.castSucc)) (x) :
     dfoldrM.loop n α f 0 h x = pure x := rfl
@@ -48,7 +52,7 @@ theorem dfoldrM_eq_foldrM [Monad m] [LawfulMonad m] (f : (i : Fin n) → α → 
 theorem dfoldr_eq_dfoldrM (f : (i : Fin n) → α i.succ → α i.castSucc) (x) :
     dfoldr n α f x = dfoldrM (m:=Id) n α f x := rfl
 
-/-! ### dfoldr -/
+/-! ## dfoldr -/
 
 @[simp] theorem dfoldr_zero (f : (i : Fin 0) → α i.succ → α i.castSucc) (x) :
     dfoldr 0 α f x = x := rfl
@@ -70,7 +74,7 @@ theorem dfoldr_eq_foldr (f : (i : Fin n) → α → α) (x) :
   | zero => simp only [dfoldr_zero, foldr_zero]
   | succ n ih => simp only [dfoldr_succ, foldr_succ, Function.comp_def, ih]
 
-/-! ### dfoldlM -/
+/-! ## dfoldlM -/
 
 theorem dfoldlM_loop_lt [Monad m] (f : ∀ (i : Fin n), α i.castSucc → m (α i.succ)) (h : i < n) (x) :
     dfoldlM.loop n α f i (Nat.lt_add_right 1 h) x =
@@ -110,7 +114,7 @@ theorem dfoldlM_eq_foldlM [Monad m] (f : (i : Fin n) → α → m α) (x : α) :
     simp only [dfoldlM_succ, foldlM_succ, Function.comp_apply, Function.comp_def]
     congr; ext; simp only [ih]
 
-/-! ### dfoldl -/
+/-! ## dfoldl -/
 
 @[simp] theorem dfoldl_zero (f : (i : Fin 0) → α i.castSucc → α i.succ) (x) :
     dfoldl 0 α f x = x := by simp [dfoldl, pure]
@@ -137,7 +141,7 @@ theorem dfoldl_eq_foldl (f : Fin n → α → α) (x : α) :
     simp only [dfoldl_succ, foldl_succ, Function.comp_apply, Function.comp_def]
     congr; simp only [ih]
 
-/-! ### `Fin.fold{l/r}{M}` equals `List.fold{l/r}{M}` -/
+/-! ## `Fin.fold{l/r}{M}` equals `List.fold{l/r}{M}` -/
 
 theorem foldl_eq_foldl_finRange (f : α → Fin n → α) (x) :
     foldl n f x = (List.finRange n).foldl f x := by
