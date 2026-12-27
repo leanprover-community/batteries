@@ -174,10 +174,22 @@ def lintDecl (linter : NamedLinter) (decl : Name) (inIO : Bool) : CoreM (Option 
     return some m!"LINTER FAILED:\n{err.toMessageData}"
 
 /--
+The cost that `runLinter --trace` adds to a linter's result line: how many declarations it
+checked, and the total time and heartbeats of those checks. Heartbeats are the raw units of
+`IO.getNumHeartbeats`, 1000 to each unit of `maxHeartbeats`.
+-/
+def formatLintCost (decls nanos heartbeats : Nat) : String :=
+  s!" [{decls} decls, summed check time {nanos / 1000000} ms, {heartbeats} heartbeats]"
+
+/--
 Runs the linters on the declarations in parallel, and returns the failures of each linter as a map
 from declaration to message. A linter skips a declaration whose `nolint` attribute names it.
 `LEAN_NUM_THREADS` sets the number of workers (by default, the hardware concurrency). Each worker
 lints batches of `lintBatchSize` declarations.
+
+With `runLinter --trace`, each linter's result line ends with its cost (see `formatLintCost`).
+To compare linters, use the heartbeats, which are nearly the same from run to run. The time is
+summed over all workers, so it is not wall-clock time, and it varies with machine load.
 
 If `localDecls` is given, linters with `isLocal` lint only those declarations (for example, the
 declarations of the modules a change touched), while the other linters still lint all of `decls`.
@@ -190,6 +202,8 @@ def lintCore (decls : Array Name) (linters : Array NamedLinter)
   traceLint
       s!"Running linters:\n  {"\n  ".intercalate <| linters.map (s!"{·.name}") |>.toList}"
       inIO currentModule
+  let reportCost := inIO && (← getBoolOption `trace.Batteries.Lint)
+  let numLinters := linters.size
 
   -- Each batch pairs a slice of declarations with the linters (and their indices) to run on it.
   let indexed := linters.zipIdx
@@ -212,14 +226,23 @@ def lintCore (decls : Array Name) (linters : Array NamedLinter)
   let totalDecls := batches.foldl (· + ·.1.size) 0
   let start ← IO.monoMsNow
   -- Keep only failures, and look up `nolint` once per declaration for all linters.
-  let failures ← mapOnWorkers batches numWorkers fun (decls, linters) => do
+  let results ← mapOnWorkers batches numWorkers fun (decls, linters) => do
     let mut failures := #[]
+    -- Checks, nanoseconds and heartbeats for each linter index. All zero unless `reportCost`.
+    let mut costs : Array (Nat × Nat × Nat) := .replicate numLinters (0, 0, 0)
     for decl in decls do
       Core.checkInterrupted
       let ignored := (nolintAttr.getParam? (← getEnv) decl).getD #[]
       for (linter, i) in linters do
         unless ignored.contains linter.name do
-          if let some msg ← lintDecl linter decl inIO then
+          let t0 ← if reportCost then IO.monoNanosNow else pure 0
+          let h0 ← if reportCost then IO.getNumHeartbeats else pure 0
+          let msg? ← lintDecl linter decl inIO
+          if reportCost then
+            let dt := (← IO.monoNanosNow) - t0
+            let dh := (← IO.getNumHeartbeats) - h0
+            costs := costs.modify i fun (n, t, h) => (n + 1, t + dt, h + dh)
+          if let some msg := msg? then
             failures := failures.push (i, decl, msg)
     if inIO then
       let (n, done, msgs) ← progress.modifyGet fun (n, done, msgs) =>
@@ -228,18 +251,22 @@ def lintCore (decls : Array Name) (linters : Array NamedLinter)
         let secs := ((← IO.monoMsNow) - start) / 1000
         traceLint s!"Linted {done}/{totalDecls} declarations ({done * 100 / totalDecls}%), \
           {msgs} messages, {secs} s" inIO currentModule
-    return failures
+    return (failures, costs)
 
   -- A batch runs only some of the linters, so each failure records its linter's index.
   let mut messages : Array (Std.HashMap Name MessageData) := .replicate linters.size {}
-  for (i, decl, msg) in failures.flatten do
-    messages := messages.modify i (·.insert decl msg)
+  let mut costs : Array (Nat × Nat × Nat) := .replicate linters.size (0, 0, 0)
+  for (failures, batchCosts) in results do
+    for (i, decl, msg) in failures do
+      messages := messages.modify i (·.insert decl msg)
+    costs := Array.zipWith (fun (n, t, h) (n', t', h') => (n + n', t + t', h + h')) costs batchCosts
 
-  let result ← (linters.zip messages).mapM fun (linter, msgs) => do
+  let result ← (linters.zip (messages.zip costs)).mapM fun (linter, msgs, n, nanos, hb) => do
     traceLint
       s!"{if msgs.isEmpty then "Passed!" else
         s!"Failed with {msgs.size} messages\
-        {if inIO then ", but these may include declarations in `nolints.json`" else ""}."}"
+        {if inIO then ", but these may include declarations in `nolints.json`" else ""}."
+        }{if reportCost then formatLintCost n nanos hb else ""}"
       inIO currentModule linter.name
     pure (linter, msgs)
   traceLint "Completed linting!" inIO currentModule

@@ -119,7 +119,7 @@ def getRel (tgt : Expr) : MetaM (Option (TransRelation × Expr × Expr)) := do
 
 /--
 `trans` applies to a goal whose target has the form `t ~ u` where `~` is a transitive relation,
-that is, a relation which has a transitivity lemma tagged with the attribute [trans].
+that is, a relation which has a transitivity lemma tagged with the attribute `@[trans]`.
 
 * `trans s` replaces the goal with the two subgoals `t ~ s` and `s ~ u`.
 * If `s` is omitted, then a metavariable is used instead.

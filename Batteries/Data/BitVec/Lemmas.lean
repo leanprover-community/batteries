@@ -9,6 +9,10 @@ public import Batteries.Data.BitVec.Basic
 public import Batteries.Data.Fin.OfBits
 public import Batteries.Data.Int
 
+/-!
+# Lemmas about `BitVec`
+-/
+
 public section
 
 namespace BitVec
@@ -120,7 +124,7 @@ theorem msb_ofFnBE (f : Fin n → Bool) :
     (ofFnBE f).msb = if h : n ≠ 0 then f ⟨0, Nat.zero_lt_of_ne_zero h⟩ else false := by
   grind
 
-/-! ### rotateLeft, rotateRight -/
+/-! ## rotateLeft, rotateRight -/
 
 @[simp] theorem rotateRight_rotateLeft (x : BitVec w) (n : Nat) :
     (x.rotateLeft n).rotateRight n = x := by
