@@ -88,6 +88,7 @@ public import Batteries.Linter.TypeClass
 public import Batteries.Linter.UnnecessarySeqFocus
 public import Batteries.Linter.UnreachableTactic
 public import Batteries.Logic
+public import Batteries.Logic.Equiv
 public import Batteries.Recycling.MonadSatisfying
 public import Batteries.Recycling.RBTree
 public import Batteries.Tactic.Alias
@@ -121,6 +122,7 @@ public import Batteries.Tactic.Unreachable
 public meta import Batteries.Util.Cache
 public import Batteries.Util.Eval
 public import Batteries.Util.ExtendedBinder
+public import Batteries.Util.HexFloat
 public import Batteries.Util.Incremental
 public import Batteries.Util.LibraryNote
 public import Batteries.Util.Panic

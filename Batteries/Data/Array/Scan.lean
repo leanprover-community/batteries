@@ -166,7 +166,7 @@ theorem scanrM_map [Monad m] {f : α₁ → α₂ } {g: α₂ → β → m β} {
   fun_induction scanrM.loop (fun a b => g (f a) b) cur as start stop h acc <;>
     rw [scanrM.loop] <;> split <;> simp_all +zetaDelta
 
-/-- ### Array.scanl -/
+/-! ## Array.scanl -/
 
 theorem scanl_eq_scanlM {f : β → α → β} {as: Array α} :
     as.scanl f init = (as.scanlM (m := Id) (pure <| f · ·) init).run := by
@@ -261,7 +261,7 @@ theorem back?_scanl {f : β → α → β} {as : Array α} :
 @[deprecated (since := "2026-05-19")]
 alias back_scanl? := back?_scanl
 
-/-! ### Array.scanr -/
+/-! ## Array.scanr -/
 
 theorem scanr_eq_scanrM {f : α → β → β} {as : Array α} :
     as.scanr f init = (as.scanrM (m := Id) (pure <| f · ·) init).run := by
