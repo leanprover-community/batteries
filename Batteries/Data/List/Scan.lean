@@ -6,11 +6,10 @@ Authors: Parikshit Khanna, Jeremy Avigad, Leonardo de Moura, Floris van Doorn, M
 module
 
 public import Batteries.Data.List.Basic
-public import Batteries.Data.List.Lemmas
 import Batteries.Util.ProofWanted
-meta import Batteries.Tactic.Init
+import Batteries.Tactic.Init
 
-@[expose] public section
+public section
 
 /-!
 # List scan
@@ -20,7 +19,7 @@ Prove basic results about `List.scanl`, `List.scanr`, `List.scanlM` and `List.sc
 
 namespace List
 
-/-! ### partialSums/partialProd -/
+/-! ## partialSums/partialProd -/
 
 @[simp, grind =]
 theorem length_partialSums [Add α] [Zero α] {l : List α} :
@@ -70,6 +69,12 @@ theorem getElem?_partialSums [Add α] [Zero α] [Std.Associative (α := α) (· 
   split <;> grind
 
 @[simp, grind =]
+theorem getLast?_partialSums [Add α] [Zero α] [Std.Associative (α := α) (· + ·)]
+    [Std.LawfulIdentity (α := α) (· + ·) 0] {l : List α} :
+    l.partialSums.getLast? = some l.sum := by
+  simp [partialSums, getLast?_scanl, sum_eq_foldl]
+
+@[simp, grind =]
 theorem take_partialSums [Add α] [Zero α] {l : List α} :
     l.partialSums.take (i+1) = (l.take i).partialSums := by
   simp [partialSums, take_scanl]
@@ -78,6 +83,10 @@ theorem take_partialSums [Add α] [Zero α] {l : List α} :
 theorem length_partialProds [Mul α] [One α] {l : List α} :
     l.partialProds.length = l.length + 1 := by
   simp [partialProds]
+
+@[simp]
+theorem partialProds_ne_nil [Mul α] [One α] {l : List α} :
+    l.partialProds ≠ [] := by simp [ne_nil_iff_length_pos]
 
 @[simp, grind =]
 theorem partialProds_nil [Mul α] [One α]
@@ -119,11 +128,17 @@ theorem getElem?_partialProds [Mul α] [One α] [Std.Associative (α := α) (· 
   split <;> grind
 
 @[simp, grind =]
+theorem getLast?_partialProds [Mul α] [One α] [Std.Associative (α := α) (· * ·)]
+    [Std.LawfulIdentity (α := α) (· * ·) 1] {l : List α} :
+    l.partialProds.getLast? = some l.prod := by
+  simp [partialProds, getLast?_scanl, prod_eq_foldl]
+
+@[simp, grind =]
 theorem take_partialProds [Mul α] [One α] {l : List α} :
     l.partialProds.take (i+1) = (l.take i).partialProds := by
   simp [partialProds, take_scanl]
 
-/-! ### flatten -/
+/-! ## flatten -/
 
 theorem length_flatten_mem_partialSums_map_length (L : List (List α)) :
     L.flatten.length ∈ (L.map length).partialSums := by
@@ -156,8 +171,8 @@ theorem getElem_flatten_aux₂ (L : List (List α)) (i : Nat) (h : i < L.flatten
   | nil => simp at h
   | cons l L ih =>
     simp only [map_cons, partialSums_cons, findIdx_cons, Nat.not_lt_zero, decide_false,
-      findIdx_map, Function.comp_def, cond_false, Nat.add_one_sub_one, length_flatten, map_take,
-      getElem_cons]
+      findIdx_map, Function.comp_def, Bool.false_eq_true, ite_false, Nat.add_one_sub_one,
+      length_flatten, map_take, getElem_cons]
     split <;> rename_i h'
     · simp only [h', take_zero, sum_nil, Nat.sub_zero]
       rw [findIdx_eq (by simp)] at h'

@@ -6,9 +6,9 @@ Authors: Chad Sharp
 module
 
 public import Batteries.Data.Array.Basic
-public import Batteries.Data.Array.Lemmas
-import Batteries.Data.List.Scan
 import Batteries.Data.List.Lemmas
+import Batteries.Data.Array.Lemmas
+meta import Batteries.Tactic.Alias
 
 public section
 
@@ -145,7 +145,7 @@ theorem scanrM_map [Monad m] [LawfulMonad m] {f : α₁ → α₂ } {g: α₂ �
     (as.map f).scanrM g init = as.scanrM (fun a b => g (f a) b) init := by
   simp only [scanrM_eq_scanrM_toList, toList_map, List.scanrM_map]
 
-/-- ### Array.scanl -/
+/-! ## Array.scanl -/
 
 theorem scanl_eq_scanlM {f : β → α → β} {as: Array α} :
     as.scanl f init = (as.scanlM (m := Id) (pure <| f · ·) init).run := by
@@ -233,11 +233,14 @@ theorem back_scanl {f : β → α → β} {as : Array α} :
     (as.scanl f init).back = as.foldl f init := by
   simp [Array.back_eq_getElem]
 
-theorem back_scanl? {f : β → α → β} {as : Array α} :
+theorem back?_scanl {f : β → α → β} {as : Array α} :
     (as.scanl f init).back? = some (as.foldl f init) := by
   simp [Array.back?_eq_getElem?]
 
-/-! ### Array.scanr -/
+@[deprecated (since := "2026-05-19")]
+alias back_scanl? := back?_scanl
+
+/-! ## Array.scanr -/
 
 theorem scanr_eq_scanrM {f : α → β → β} {as : Array α} :
     as.scanr f init = (as.scanrM (m := Id) (pure <| f · ·) init).run := by
@@ -316,6 +319,13 @@ theorem scanl_reverse {f : β → α → β} {as : Array α} :
   simp only [scanl_eq_scanl_toList, scanr_eq_scanr_toList]
   simp
 
+@[grind =]
+theorem scanr_reverse {f : α → β → β} {as : Array α} :
+    scanr f init as.reverse = reverse (scanl (flip f) init as) := by
+  apply toList_inj.mp
+  simp only [scanl_eq_scanl_toList, scanr_eq_scanr_toList]
+  simp
+
 theorem scanl_extract {f : β → α → β} {as : Array α} :
     (as.extract start stop).scanl f init = as.scanl f init start stop := by
   unfold scanl
@@ -359,7 +369,7 @@ theorem scanlM_eq_scanlM_extract [Monad m] [LawfulMonad m] {f : β → α → m 
 
 @[simp]
 theorem scanrM_eq_scanrM_extract [Monad m] [LawfulMonad m] {f : α → β → m β} {as : Subarray α} :
-    as.scanrM f init = (as.array.extract as.stop as.start).scanrM f init := by
+    as.scanrM f init = (as.array.extract as.start as.stop).scanrM f init := by
   simp only [scanrM, Array.scanrM_extract]
 
 @[simp]
@@ -369,6 +379,6 @@ theorem scanl_eq_scanl_extract {f : β → α → β} {as : Subarray α} :
 
 @[simp]
 theorem scanr_eq_scanr_extract {f : α → β → β} {as : Subarray α} :
-    as.scanr f init = (as.array.extract as.stop as.start).scanr f init := by
+    as.scanr f init = (as.array.extract as.start as.stop).scanr f init := by
   simp only [scanr, Array.scanr_extract]
 end Subarray

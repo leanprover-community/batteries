@@ -1,18 +1,30 @@
+/-
+Copyright (c) 2026 Moritz Roos. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Moritz Roos
+-/
 module
 
+public meta import Batteries.Data.List.Basic
 public meta import Batteries.CodeAction.Misc
-public meta import Batteries.Data.List
+public meta import Lean.Elab.InfoTree.Types
+import Batteries.Data.List.Basic
+import Lean.Parser.Term
 
-@[expose] public meta section
+public meta section
 
 namespace Batteries.CodeAction
 
 open Lean Meta Elab Server RequestM CodeAction
 
 
-/-- Filter for the info-nodes to find the match-nodes. -/
+/-- Filter for the info-nodes to find the match-nodes.
+
+Only considers `match` terms with original source info, so macro-generated
+matches (e.g. from `@fun` or equation compilers) are ignored. -/
 def isMatchTerm : Info → Bool
-  | .ofTermInfo i => i.stx.isOfKind ``Lean.Parser.Term.match
+  | .ofTermInfo i =>
+    i.stx.isOfKind ``Lean.Parser.Term.match && (i.stx.getHeadInfo matches .original ..)
   | _ => false
 
 /-- Returns the String.range that encompasses `match e (with)`. -/
@@ -120,15 +132,19 @@ def patternFromConstructor (ctor : Name) (env : Environment) (suffix : String)
       return str
 
 
+-- The examples below are elaborated, and their pattern variables are unused.
+section
+set_option linter.unusedVariables false
+
 /--
 Invoking tactic code action `Generate a list of alternatives for this match.` in the
 following:
-```lean
+```
 def myfun2 (n : Nat) : Nat :=
   match n
 ```
 produces:
-```lean
+```lean +error
 def myfun2 (n : Nat) : Nat :=
   match n with
   | 0 => _
@@ -140,7 +156,7 @@ def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
 ```
 can be expanded into
-```
+```lean +error
 def myfun3 (o : Option Bool) (m : Nat) : Nat :=
   match o, m with
   | none, 0 => _
@@ -151,18 +167,19 @@ def myfun3 (o : Option Bool) (m : Nat) : Nat :=
 If it makes sense to use at least one of the constructors with `@` (i.e. iff it has an
 implicit non-parameter argument) then we also show a codeaction that expands every such constructor
 with implicit arguments filled in with the syntax `implicitArg := implicitArg`.
-E.g. invoking `Generate a list of equations with implicit arguments for this match.` in
-the following
+E.g. given
 ```lean
 inductive TermWithImplicit (F : Nat → Type u) (α : Type w)
   | var (x : α) : TermWithImplicit F α
   | func {l : Nat} (f : F l) (ts : Fin l → TermWithImplicit F α) : TermWithImplicit F α
-
+```
+invoking `Generate a list of equations with implicit arguments for this match.` in
+```
 def myfun4 (t : TermWithImplicit F α) : Nat := by
   match t with
 ```
 produces
-```lean
+```lean +error
 def myfun4 (t : TermWithImplicit F α) : Nat := by
   match t with
   | .var x => _
@@ -225,9 +242,9 @@ def matchExpand : CommandCodeAction := fun CodeActionParams snap ctx node => do
      since we are prepending in the loop. -/
   let mut constructors_rev : List (List (Name × Bool)) := []
   for discrTerm in discrTerms do
-    let some (info : TermInfo) := findTermInfo? node discrTerm | return #[]
-    let ty ← info.runMetaM ctx (Lean.Meta.inferType info.expr)
-    let .const name _ := (← info.runMetaM ctx (whnf ty)).getAppFn | return #[]
+    let some (info, updatedCtx) := findTermInfoWithCtx? node discrTerm ctx | return #[]
+    let ty ← info.runMetaM updatedCtx (Lean.Meta.inferType info.expr)
+    let .const name _ := (← info.runMetaM updatedCtx (whnf ty)).getAppFn | return #[]
     -- Find the inductive constructors of e:
     let some (.inductInfo indInfo) := snap.env.find? name | return #[]
     let ctors := indInfo.ctors
@@ -278,3 +295,5 @@ def matchExpand : CommandCodeAction := fun CodeActionParams snap ctx node => do
              mkAction "Generate a list of equations with implicit arguments for this match." False]
   else
     return #[mkAction "Generate a list of equations for this match." True]
+
+end

@@ -8,7 +8,11 @@ module
 public meta import Lean.Elab.Tactic.Induction
 public meta import Batteries.Lean.Position
 public meta import Batteries.CodeAction.Attr
-public meta import Lean.Server.CodeActions.Provider
+public meta import Lean.Expr
+public meta import Lean.Server.CodeActions.Attr
+import Batteries.CodeAction.Attr
+import Lean.Elab.BuiltinNotation
+import Lean.Elab.BuiltinTerm
 
 public meta section
 
@@ -37,20 +41,20 @@ def holeKindToHoleString : (elaborator : Name) → (synthName : String) → Stri
 Hole code action used to fill in a structure's field when specifying an instance.
 
 In the following:
-```lean
+```lean +error
 instance : Monad Id := _
 ```
 
 invoking the hole code action "Generate a (minimal) skeleton for the structure under construction."
 produces:
-```lean
+```lean +error
 instance : Monad Id where
   pure := _
   bind := _
 ```
 
 and invoking "Generate a (maximal) skeleton for the structure under construction." produces:
-```lean
+```lean +error
 instance : Monad Id where
   map := _
   mapConst := _
@@ -143,14 +147,14 @@ def getAllArgs : Expr → Array Name → Array Name
 /--
 Invoking hole code action "Generate a list of equations for a recursive definition" in the
 following:
-```lean
-def foo : Expr → Unit := _
+```lean +error
+def foo : Lean.Expr → Unit := _
 ```
 
 produces:
 
-```lean
-def foo : Expr → Unit := fun
+```lean +error
+def foo : Lean.Expr → Unit := fun
   | .bvar deBruijnIndex => _
   | .fvar fvarId => _
   | .mvar mvarId => _
@@ -159,7 +163,7 @@ def foo : Expr → Unit := fun
   | .app fn arg => _
   | .lam binderName binderType body binderInfo => _
   | .forallE binderName binderType body binderInfo => _
-  | .letE declName type value body nonDep => _
+  | .letE declName type value body nondep => _
   | .lit _ => _
   | .mdata data expr => _
   | .proj typeName idx struct => _
@@ -279,15 +283,39 @@ def findTermInfo? (node : InfoTree) (stx : Term) : Option TermInfo :=
   | some (.ofTermInfo info) => pure info
   | _ => none
 
+/-- `findTermInfoWithCtx?` finds the `TermInfo` for an elaborated term `stx`
+    and also updates the inputted `ContextInfo` using all the
+    `PartialContextInfo` on the path to the returned `TermInfo`. -/
+partial def findTermInfoWithCtx? (t : InfoTree) (stx : Term) (ctx : ContextInfo)
+    : Option (TermInfo × ContextInfo) :=
+  match t with
+  | .context partialCtx t' =>
+    -- Merge partial context with outer, fall back to outer if merge fails
+    let ctx' := partialCtx.mergeIntoOuter? ctx |>.getD ctx
+    findTermInfoWithCtx? t' stx ctx'
+  | .node info children =>
+    let optResult : Option (TermInfo × ContextInfo) :=
+      match info with
+      | .ofTermInfo i =>
+        if i.stx.getKind == stx.raw.getKind && i.stx.getRange? == stx.raw.getRange? then
+          some (i, ctx)
+        else none
+      | _ => none
+    if let some res := optResult then
+      return res
+    else
+      children.findSome? (findTermInfoWithCtx? · stx ctx)
+  | .hole _ => none
+
 /--
 Invoking tactic code action "Generate an explicit pattern match for 'induction'" in the
 following:
-```lean
+```lean +error
 example (x : Nat) : x = x := by
   induction x
 ```
 produces:
-```lean
+```lean +warning
 example (x : Nat) : x = x := by
   induction x with
   | zero => sorry

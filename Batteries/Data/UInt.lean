@@ -7,9 +7,13 @@ module
 
 public import Batteries.Classes.Order
 
-@[expose] public section
+/-!
+# Lemmas about fixed-width unsigned integers
+-/
 
-/-! ### UInt8 -/
+public section
+
+/-! ## UInt8 -/
 
 @[ext] theorem UInt8.ext : {x y : UInt8} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -32,12 +36,8 @@ theorem UInt8.compare_eq_toNat_compare_toNat (x y : UInt8) :
     compare x y = compare x.toNat y.toNat := by
   simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt8.ext_iff]
 
-theorem UInt8.max_def (x y : UInt8) : max x y = if x ≤ y then y else x := rfl
-
-theorem UInt8.min_def (x y : UInt8) : min x y = if x ≤ y then x else y := rfl
-
 theorem UInt8.toNat_max (x y : UInt8) : (max x y).toNat = max x.toNat y.toNat := by
-  rw [max_def]
+  rw [UInt8.max_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -47,7 +47,7 @@ theorem UInt8.toNat_max (x y : UInt8) : (max x y).toNat = max x.toNat y.toNat :=
       rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
 
 theorem UInt8.toNat_min (x y : UInt8) : (min x y).toNat = min x.toNat y.toNat := by
-  rw [min_def]
+  rw [UInt8.min_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -56,7 +56,7 @@ theorem UInt8.toNat_min (x y : UInt8) : (min x y).toNat = min x.toNat y.toNat :=
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### UInt16 -/
+/-! ## UInt16 -/
 
 @[ext] theorem UInt16.ext : {x y : UInt16} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -79,12 +79,8 @@ theorem UInt16.compare_eq_toNat_compare_toNat (x y : UInt16) :
     compare x y = compare x.toNat y.toNat := by
   simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt16.ext_iff]
 
-theorem UInt16.max_def (x y : UInt16) : max x y = if x ≤ y then y else x := rfl
-
-theorem UInt16.min_def (x y : UInt16) : min x y = if x ≤ y then x else y := rfl
-
 theorem UInt16.toNat_max (x y : UInt16) : (max x y).toNat = max x.toNat y.toNat := by
-  rw [max_def]
+  rw [UInt16.max_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -94,7 +90,7 @@ theorem UInt16.toNat_max (x y : UInt16) : (max x y).toNat = max x.toNat y.toNat 
       rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
 
 theorem UInt16.toNat_min (x y : UInt16) : (min x y).toNat = min x.toNat y.toNat := by
-  rw [min_def]
+  rw [UInt16.min_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -103,7 +99,7 @@ theorem UInt16.toNat_min (x y : UInt16) : (min x y).toNat = min x.toNat y.toNat 
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### UInt32 -/
+/-! ## UInt32 -/
 
 @[ext] theorem UInt32.ext : {x y : UInt32} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -126,12 +122,8 @@ theorem UInt32.compare_eq_toNat_compare_toNat (x y : UInt32) :
     compare x y = compare x.toNat y.toNat := by
   simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt32.ext_iff]
 
-theorem UInt32.max_def (x y : UInt32) : max x y = if x ≤ y then y else x := rfl
-
-theorem UInt32.min_def (x y : UInt32) : min x y = if x ≤ y then x else y := rfl
-
 theorem UInt32.toNat_max (x y : UInt32) : (max x y).toNat = max x.toNat y.toNat := by
-  rw [max_def]
+  rw [UInt32.max_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -141,7 +133,7 @@ theorem UInt32.toNat_max (x y : UInt32) : (max x y).toNat = max x.toNat y.toNat 
       rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
 
 theorem UInt32.toNat_min (x y : UInt32) : (min x y).toNat = min x.toNat y.toNat := by
-  rw [min_def]
+  rw [UInt32.min_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -150,7 +142,7 @@ theorem UInt32.toNat_min (x y : UInt32) : (min x y).toNat = min x.toNat y.toNat 
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### UInt64 -/
+/-! ## UInt64 -/
 
 @[ext] theorem UInt64.ext : {x y : UInt64} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -173,12 +165,8 @@ theorem UInt64.compare_eq_toNat_compare_toNat (x y : UInt64) :
     compare x y = compare x.toNat y.toNat := by
   simp only [compare, compareOfLessAndEq, lt_iff_toNat_lt_toNat, UInt64.ext_iff]
 
-theorem UInt64.max_def (x y : UInt64) : max x y = if x ≤ y then y else x := rfl
-
-theorem UInt64.min_def (x y : UInt64) : min x y = if x ≤ y then x else y := rfl
-
 theorem UInt64.toNat_max (x y : UInt64) : (max x y).toNat = max x.toNat y.toNat := by
-  rw [max_def]
+  rw [UInt64.max_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -188,7 +176,7 @@ theorem UInt64.toNat_max (x y : UInt64) : (max x y).toNat = max x.toNat y.toNat 
       rw [Nat.max_eq_left (Nat.le_of_not_ge h)]
 
 theorem UInt64.toNat_min (x y : UInt64) : (min x y).toNat = min x.toNat y.toNat := by
-  rw [min_def]
+  rw [UInt64.min_def]
   split
   · next h =>
       rw [le_iff_toNat_le_toNat] at h
@@ -197,7 +185,7 @@ theorem UInt64.toNat_min (x y : UInt64) : (min x y).toNat = min x.toNat y.toNat 
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### USize -/
+/-! ## USize -/
 
 @[ext] theorem USize.ext : {x y : USize} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
