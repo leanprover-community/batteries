@@ -33,3 +33,94 @@ macros such as `@fun` or equation compilers.
   }
   if isMatchTerm synthTermInfo then
     throwError "expected isMatchTerm to reject synthetic match"
+
+/-!
+The code examples in the docstring of `matchExpand`. The code action leaves holes, so each output
+is checked to elaborate with only the errors those holes produce.
+-/
+
+namespace MatchExpandDoc
+
+/--
+error: don't know how to synthesize placeholder
+context:
+n✝ n : Nat
+⊢ Nat
+---
+error: don't know how to synthesize placeholder
+context:
+n : Nat
+⊢ Nat
+-/
+#guard_msgs in
+def myfun2 (n : Nat) : Nat :=
+  match n with
+  | 0 => _
+  | n + 1 => _
+
+/--
+error: don't know how to synthesize placeholder
+context:
+o : Option Bool
+m : Nat
+val_1 : Bool
+n_2 : Nat
+⊢ Nat
+---
+error: don't know how to synthesize placeholder
+context:
+o : Option Bool
+m : Nat
+val_1 : Bool
+⊢ Nat
+---
+error: don't know how to synthesize placeholder
+context:
+o : Option Bool
+m n_2 : Nat
+⊢ Nat
+---
+error: don't know how to synthesize placeholder
+context:
+o : Option Bool
+m : Nat
+⊢ Nat
+-/
+#guard_msgs in
+def myfun3 (o : Option Bool) (m : Nat) : Nat :=
+  match o, m with
+  | none, 0 => _
+  | none, n_2 + 1 => _
+  | some val_1, 0 => _
+  | some val_1, n_2 + 1 => _
+
+inductive TermWithImplicit (F : Nat → Type u) (α : Type w)
+  | var (x : α) : TermWithImplicit F α
+  | func {l : Nat} (f : F l) (ts : Fin l → TermWithImplicit F α) : TermWithImplicit F α
+
+set_option pp.mvars false in
+/--
+error: unsolved goals
+case match_1
+F : Nat → Type _
+α : Type _
+t : TermWithImplicit F α
+x : α
+⊢ Nat
+
+case match_2
+F : Nat → Type _
+α : Type _
+t : TermWithImplicit F α
+l : Nat
+f : F l
+ts : Fin l → TermWithImplicit F α
+⊢ Nat
+-/
+#guard_msgs in
+def myfun4 (t : TermWithImplicit F α) : Nat := by
+  match t with
+  | .var x => _
+  | .func (l := l) f ts => _
+
+end MatchExpandDoc
