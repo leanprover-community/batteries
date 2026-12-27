@@ -122,6 +122,7 @@ public import Batteries.Tactic.Unreachable
 public meta import Batteries.Util.Cache
 public import Batteries.Util.Eval
 public import Batteries.Util.ExtendedBinder
+public import Batteries.Util.HexFloat
 public import Batteries.Util.Incremental
 public import Batteries.Util.LibraryNote
 public import Batteries.Util.Panic

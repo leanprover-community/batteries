@@ -7,9 +7,13 @@ module
 
 public import Batteries.Classes.Order
 
+/-!
+# Lemmas about fixed-width unsigned integers
+-/
+
 public section
 
-/-! ### UInt8 -/
+/-! ## UInt8 -/
 
 @[ext] theorem UInt8.ext : {x y : UInt8} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -51,7 +55,7 @@ theorem UInt8.toNat_min (x y : UInt8) : (min x y).toNat = min x.toNat y.toNat :=
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### UInt16 -/
+/-! ## UInt16 -/
 
 @[ext] theorem UInt16.ext : {x y : UInt16} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -93,7 +97,7 @@ theorem UInt16.toNat_min (x y : UInt16) : (min x y).toNat = min x.toNat y.toNat 
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### UInt32 -/
+/-! ## UInt32 -/
 
 @[ext] theorem UInt32.ext : {x y : UInt32} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -135,7 +139,7 @@ theorem UInt32.toNat_min (x y : UInt32) : (min x y).toNat = min x.toNat y.toNat 
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### UInt64 -/
+/-! ## UInt64 -/
 
 @[ext] theorem UInt64.ext : {x y : UInt64} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
@@ -177,7 +181,7 @@ theorem UInt64.toNat_min (x y : UInt64) : (min x y).toNat = min x.toNat y.toNat 
       rw [le_iff_toNat_le_toNat] at h
       rw [Nat.min_eq_right (Nat.le_of_not_ge h)]
 
-/-! ### USize -/
+/-! ## USize -/
 
 @[ext] theorem USize.ext : {x y : USize} → x.toNat = y.toNat → x = y
   | ⟨⟨_,_⟩⟩, ⟨⟨_,_⟩⟩, rfl => rfl
