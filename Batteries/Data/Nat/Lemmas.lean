@@ -18,7 +18,7 @@ of the theory of natural numbers, we recommend using Mathlib.
 
 namespace Nat
 
-/-! ### rec/cases -/
+/-! ## rec/cases -/
 
 @[simp] theorem recAux_zero {motive : Nat → Sort _} (zero : motive 0)
     (succ : ∀ n, motive n → motive (n+1)) :
@@ -152,7 +152,7 @@ protected def sum_trichotomy (a b : Nat) : a < b ⊕' a = b ⊕' b < a :=
   | .eq => .inr (.inl (Nat.compare_eq_eq.1 h))
   | .gt => .inr (.inr (Nat.compare_eq_gt.1 h))
 
-/-! ### div/mod -/
+/-! ## div/mod -/
 
 -- TODO mod_core_congr, mod_def
 
@@ -188,7 +188,7 @@ theorem le_div_mod_iff (n a b : Nat) :
       Iff.mpr ∘ and_iff_left_of_imp <| mod_le_mod_of_le_of_div_eq h,
     (·.elim le_of_div_lt_div <| And.elim le_of_div_eq_of_mod_le)⟩
 
-/-! ### mkDivMod -/
+/-! ## mkDivMod -/
 
 theorem mkDivMod_def (i : Nat) {n} (j : Fin n) : mkDivMod i j = n * i + j := rfl
 
@@ -235,7 +235,7 @@ theorem mkDivMod_lt_mul_of_lt {i m : Nat} {n} (h : i < m) (j : Fin n) : mkDivMod
     mkDivMod i₁ j₁ ≤ mkDivMod i₂ j₂ ↔ i₁ < i₂ ∨ i₁ = i₂ ∧ j₁ ≤ j₂ := by
   simp [n.le_div_mod_iff (mkDivMod i₁ j₁), Fin.le_def]
 
-/-! ### ofBits -/
+/-! ## ofBits -/
 
 @[simp] theorem ofBits_zero (f : Fin 0 → Bool) : ofBits f = 0 := rfl
 
@@ -280,7 +280,7 @@ theorem testBit_ofBits (f : Fin n → Bool) :
 theorem ofBits_testBit (x n) : ofBits (fun i : Fin n => x.testBit i) = x % 2 ^ n := by
   apply eq_of_testBit_eq; simp [testBit_ofBits]
 
-/-! ### toString -/
+/-! ## toString -/
 
 private theorem toDigits_append_toDigits_pow_length
     (a b : Nat) (ha : a ≠ 0) :
@@ -303,7 +303,7 @@ theorem toString_append_toString (a b : Nat) (ha : a ≠ 0) :
   simpa only [Nat.toString_eq_ofList_toDigits, String.ofList_append, String.length_ofList] using
     congrArg String.ofList (toDigits_append_toDigits_pow_length a b ha)
 
-/-! ### Misc -/
+/-! ## Misc -/
 
 theorem mul_add_lt_mul_of_lt_of_lt {m n x y : Nat} (hx : x < m) (hy : y < n) :
     n * x + y < m * n := mkDivMod_lt_mul_of_lt hx ⟨y, hy⟩
@@ -313,7 +313,7 @@ theorem add_mul_lt_mul_of_lt_of_lt {m n x y : Nat} (hx : x < m) (hy : y < n) :
   rw [Nat.add_comm, Nat.mul_comm _ n]
   exact mul_add_lt_mul_of_lt_of_lt hy hx
 
-/-! ### log2 and sqrt -/
+/-! ## log2 and sqrt -/
 
 theorem log2_mul_two_pow (m d : Nat) (hm : m ≠ 0) : (m * 2 ^ d).log2 = m.log2 + d := by
   rw [Nat.mul_comm]
