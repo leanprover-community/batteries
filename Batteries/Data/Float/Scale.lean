@@ -20,8 +20,8 @@ about.
 
 ## References
 
-* [IEEE754] *IEEE Standard for Floating-Point Arithmetic*, IEEE Std 754-2019.
-* [musl] musl libc, `src/math/scalbn.c`.
+* \[IEEE754\] _IEEE Standard for Floating-Point Arithmetic_, IEEE Std 754-2019.
+* \[musl\] musl libc, `src/math/scalbn.c`.
 -/
 
 namespace Float
@@ -38,7 +38,7 @@ namespace Float
 
 /--
 The exponent of a finite nonzero `x`: the integer `e` with `2 ^ e ≤ |x| < 2 ^ (e + 1)`. This is
-`logB` of [IEEE754, 5.3.3]. Subnormal numbers get their true exponent, from `-1074` to `-1023`.
+`logB` of \[IEEE754, 5.3.3\]. Subnormal numbers get their true exponent, from `-1074` to `-1023`.
 -/
 @[expose] public def exponent (x : Float) (_ : (x.isFinite && x != 0) = true) : Int :=
   let e := (x.toBits &&& exponentMask) >>> 52
@@ -55,8 +55,8 @@ The exponent of a finite nonzero `x`: the integer `e` with `2 ^ e ≤ |x| < 2 ^ 
   else panic! "exponent!: zero, infinite or NaN argument"
 
 /--
-`x * 2 ^ n`, rounded once: `scaleB` of [IEEE754, 5.3.3] and the C functions `ldexp` and
-`scalbn`. The steps are those of [musl]: when `n` is outside the range of `twoPow`, `x` is first
+`x * 2 ^ n`, rounded once: `scaleB` of \[IEEE754, 5.3.3\] and the C functions `ldexp` and
+`scalbn`. The steps are those of \[musl\]: when `n` is outside the range of `twoPow`, `x` is first
 scaled by a power of two that cannot round, so that only the last multiplication rounds.
 -/
 @[expose] public def ldexp (x : Float) (n : Int) : Float :=
@@ -94,7 +94,7 @@ namespace Float32
 
 /--
 The exponent of a finite nonzero `x`: the integer `e` with `2 ^ e ≤ |x| < 2 ^ (e + 1)`. This is
-`logB` of [IEEE754, 5.3.3]. Subnormal numbers get their true exponent, from `-149` to `-127`.
+`logB` of \[IEEE754, 5.3.3\]. Subnormal numbers get their true exponent, from `-149` to `-127`.
 -/
 @[expose] public def exponent (x : Float32) (_ : (x.isFinite && x != 0) = true) : Int :=
   let e := (x.toBits &&& exponentMask) >>> 23

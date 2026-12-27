@@ -18,10 +18,10 @@ public import Batteries.Data.Float.Scale
 
 ## References
 
-* [IEEE754] *IEEE Standard for Floating-Point Arithmetic*, IEEE Std 754-2019.
-* [Borges2020] C. F. Borges, *Algorithm 1014: An Improved Algorithm for `hypot(x, y)`*, ACM
+* \[IEEE754\] _IEEE Standard for Floating-Point Arithmetic_, IEEE Std 754-2019.
+* \[Borges2020\] C. F. Borges, _Algorithm 1014: An Improved Algorithm for `hypot(x, y)`_, ACM
   Transactions on Mathematical Software 47 (2020), no. 1, Article 9, doi:10.1145/3428446.
-* [Higham2002] N. J. Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd ed., SIAM,
+* \[Higham2002\] N. J. Higham, _Accuracy and Stability of Numerical Algorithms_, 2nd ed., SIAM,
   2002.
 -/
 
@@ -29,7 +29,7 @@ namespace Float
 
 /--
 `sqrt (a * a + b * b)` for `a ≥ b ≥ 0` in a range where the squares neither overflow nor
-underflow, with the fused multiply-add correction step of [Borges2020], which makes the result
+underflow, with the fused multiply-add correction step of \[Borges2020\], which makes the result
 correctly rounded in almost all cases.
 -/
 @[expose] public def hypotCore (a b : Float) : Float :=
@@ -39,7 +39,7 @@ correctly rounded in almost all cases.
 
 /--
 `sqrt (x * x + y * y)` without undue overflow or underflow, nearly always correctly rounded
-[Borges2020]. As in [IEEE754, 9.2] and C, the result is `inf` when either argument is infinite,
+\[Borges2020\]. As in \[IEEE754, 9.2\] and C, the result is `inf` when either argument is infinite,
 even if the other one is `NaN`. Arguments outside `[2 ^ (-500), 2 ^ 500]` are scaled by powers
 of two first.
 -/
@@ -57,7 +57,7 @@ of two first.
     else hypotCore a b
 
 /--
-`exp x - 1`, accurate also when `x` is small, by Kahan's method [Higham2002, §1.14.1]:
+`exp x - 1`, accurate also when `x` is small, by Kahan's method \[Higham2002, §1.14.1\]:
 `exp x - 1 = (u - 1) * (x / log u)` with `u = fl(exp x)`, since the rounding error of `u`
 cancels out in the quotient.
 -/
@@ -78,7 +78,7 @@ namespace Float32
 
 /--
 `sqrt (x * x + y * y)` without undue overflow or underflow, nearly always correctly rounded
-[Borges2020]. As in [IEEE754, 9.2] and C, the result is `inf` when either argument is infinite,
+\[Borges2020\]. As in \[IEEE754, 9.2\] and C, the result is `inf` when either argument is infinite,
 even if the other one is `NaN`. Arguments outside `[2 ^ (-50), 2 ^ 50]` are scaled by powers of
 two first.
 -/

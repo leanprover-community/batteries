@@ -22,7 +22,7 @@ open Nat
 
 namespace List
 
-/-! ### count -/
+/-! ## count -/
 
 section count
 
@@ -32,7 +32,7 @@ theorem count_singleton' [DecidableEq α] (a b : α) : count a [b] = if b = a th
 theorem count_concat [BEq α] [LawfulBEq α] (a : α) (l : List α) :
     count a (concat l a) = count a l + 1 := by simp
 
-/-! ### idxToSigmaCount, sigmaCountToIdx -/
+/-! ## idxToSigmaCount, sigmaCountToIdx -/
 
 section
 
