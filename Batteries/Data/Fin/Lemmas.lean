@@ -9,18 +9,22 @@ meta import Batteries.Tactic.Alias
 
 public import Batteries.Data.Fin.Basic
 
+/-!
+# Lemmas about `Fin`
+-/
+
 public section
 
 namespace Fin
 
 attribute [norm_cast] val_last
 
-/-! ### rev -/
+/-! ## rev -/
 
 -- Forward port of lean4#11065
 attribute [grind =] rev_lt_rev rev_le_rev rev_rev
 
-/-! ### foldl/foldr -/
+/-! ## foldl/foldr -/
 
 theorem foldl_assoc {op : α → α → α} [ha : Std.Associative op] {f : Fin n → α} {a₁ a₂} :
     foldl n (fun x i => op x (f i)) (op a₁ a₂) = op a₁ (foldl n (fun x i => op x (f i)) a₂) := by
@@ -34,13 +38,13 @@ theorem foldr_assoc {op : α → α → α} [ha : Std.Associative op] {f : Fin n
   haveI : Std.Associative (flip op) := ⟨fun a b c => (ha.assoc c b a).symm⟩
   exact foldl_assoc (op := flip op)
 
-/-! ### clamp -/
+/-! ## clamp -/
 
 @[simp, grind =] theorem val_clamp (n m : Nat) : (clamp n m : Nat) = min n m := rfl
 
 @[deprecated (since := "2026-11-29")] alias coe_clamp := val_clamp
 
-/-! ### sum -/
+/-! ## sum -/
 
 @[simp, grind =]
 theorem sum_zero [Zero α] [Add α] (x : Fin 0 → α) :
@@ -56,7 +60,7 @@ theorem sum_eq_sum_map_finRange [Zero α] [Add α] (x : Fin n → α) :
     Fin.sum x = (List.finRange n |>.map x).sum := by
   simp only [Fin.sum, foldr_eq_finRange_foldr, List.sum, List.foldr_map]
 
-/-! ### prod -/
+/-! ## prod -/
 
 @[simp, grind =]
 theorem prod_zero [One α] [Mul α] (x : Fin 0 → α) :
@@ -72,7 +76,7 @@ theorem prod_eq_prod_map_finRange [One α] [Mul α] (x : Fin n → α) :
     Fin.prod x = (List.finRange n |>.map x).prod := by
   simp only [Fin.prod, foldr_eq_finRange_foldr, List.prod, List.foldr_map]
 
-/-! ### countP -/
+/-! ## countP -/
 
 @[simp, grind =] theorem countP_zero (p : Fin 0 → Bool) : Fin.countP p = 0 := by
   simp [Fin.countP]
@@ -101,7 +105,7 @@ theorem countP_le (p : Fin n → Bool) : Fin.countP p ≤ n := by
     · exact ih ..
     · exact Bool.toNat_le ..
 
-/-! ### findSome? -/
+/-! ## findSome? -/
 
 @[simp] theorem findSome?_zero {f : Fin 0 → Option α} : findSome? f = none := by simp [findSome?]
 
@@ -193,7 +197,7 @@ theorem findSome?_eq_findSome?_finRange (f : Fin n → Option α) :
     rw [findSome?_succ, List.finRange_succ, List.findSome?_cons]
     cases f 0 <;> simp [ih, List.findSome?_map, Function.comp_def]
 
-/-! ### findSomeRev? -/
+/-! ## findSomeRev? -/
 
 @[simp]
 theorem findSome?_rev {f : Fin n → Option α} : findSome? (f ·.rev) = findSomeRev? f := rfl
@@ -266,7 +270,7 @@ theorem bind_findSomeRev?_guard_isSome {f : Fin n → Option α} :
     simp only [Option.bind_eq_some_iff, findSomeRev?_eq_some_iff, Option.guard_eq_some_iff]
     grind
 
-/-! ### find? -/
+/-! ## find? -/
 
 theorem find?_zero {p : Fin 0 → Bool} : find? p = none := by simp
 
@@ -333,7 +337,7 @@ theorem find?_rev {p : Fin n → Bool} : find? (p ·.rev) = (findRev? p).map rev
 theorem map_rev_findRev? {p : Fin n → Bool} : (findRev? (p ·.rev)).map rev = find? p := by
   simp only [← find?_rev, rev_rev]
 
-/-! ### findRev? -/
+/-! ## findRev? -/
 
 theorem findRev?_zero {p : Fin 0 → Bool} : findRev? p = none := by grind
 
@@ -405,7 +409,7 @@ theorem find?_eq_findRev?_iff {p : Fin n → Bool} : find? p = findRev? p ↔
     ∀ i j, p i = true → p j = true → i = j := by
   cases h : findRev? p <;> grind
 
-/-! ### divNat / modNat / mkDivMod -/
+/-! ## divNat / modNat / mkDivMod -/
 
 @[simp, grind =] theorem coe_divNat (i : Fin (m * n)) : (i.divNat : Nat) = i / n := rfl
 

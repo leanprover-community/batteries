@@ -255,12 +255,20 @@ unsafe def main (args : List String) : IO Unit := do
 
   let modulesToLint ← determineModulesToLint mods
 
-  -- With one module, the imported environment stays in memory until the process exits. Mark it
-  -- as persistent to avoid atomic reference-count updates when the lint tasks share it.
-  -- With several modules, keep the default so that each environment is freed before the next
-  -- import.
-  let leakEnv := modulesToLint.size == 1
-  modulesToLint.forM fun module => runLinterOnModule cfg module (leakEnv := leakEnv)
+  -- An imported environment stays in memory until the process exits: `importModules` does not
+  -- free it, and `Environment.freeRegions` is unsafe once extensions are loaded. So with several
+  -- modules, lint each one in a process of its own.
+  if modulesToLint.size > 1 then
+    let flags := args.filter (·.startsWith "-") |>.toArray
+    for module in modulesToLint do
+      let child ← IO.Process.spawn
+        { cmd := (← IO.appPath).toString, args := flags.push module.toString }
+      let code ← child.wait
+      unless code == 0 do IO.Process.exit code.toUInt8
+  else
+    -- Mark the environment as persistent to avoid atomic reference-count updates when the lint
+    -- tasks share it.
+    modulesToLint.forM fun module => runLinterOnModule cfg module (leakEnv := true)
   -- TODO: Remove manual Process.exit
   -- We are doing this to shortcut around a race in Lean's IO finalizers that we have observed in Mathlib CI
   -- (https://leanprover.zulipchat.com/#narrow/channel/287929-mathlib4/topic/slow.20linting.20step.20CI.3F/with/568830914)

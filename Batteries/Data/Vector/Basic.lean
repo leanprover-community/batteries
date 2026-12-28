@@ -30,6 +30,13 @@ Set an element of a vector using a `USize` index and a proof that the index is w
 def uset (xs : Vector α n) (i : USize) (v : α) (h : i.toNat < n) : Vector α n :=
   ⟨xs.toArray.uset i v (xs.size_toArray.symm ▸ h), by simp⟩
 
+/-- Updating at a `USize` index agrees with `set` at its natural number value. -/
+@[simp, grind =]
+theorem uset_eq_set (xs : Vector α n) (i : USize) (v : α) (h : i.toNat < n) :
+    xs.uset i v h = xs.set i.toNat v h := by
+  apply toArray_inj.mp
+  simp [uset, Array.uset_eq_set]
+
 private theorem USize.succ_toNat_of_lt {start stop : USize} {n : Nat}
     (h_lt : start < stop) (h_stop : stop.toNat ≤ n) (h_su : n < USize.size) :
     (start + 1).toNat = start.toNat + 1 := by
@@ -39,14 +46,16 @@ private theorem USize.succ_toNat_of_lt {start stop : USize} {n : Nat}
     simp_all only [USize.size, USize.toNat_add, USize.reduceToNat]
     omega
 
+/-- Computes the monadic left scan using `USize` indices. -/
 @[inline]
-private def scanlMFast [Monad m] (f : β → α → m β) (init : β) (as : Vector α n)
+def scanlMFast [Monad m] (f : β → α → m β) (init : β) (as : Vector α n)
     (h_su : n < USize.size) : m (Vector β (n + 1)) :=
   loop init (i := 0) (n_usize := USize.ofNat n)
     (h_n := USize.toNat_ofNat_of_le_of_lt h_su (Nat.le_refl n))
     (h_i := by simp [USize.toNat_zero])
     (acc := Vector.emptyWithCapacity (n + 1))
 where
+  /-- Accumulates the partial results of the left scan. -/
   @[specialize]
   loop (cur : β) (i n_usize : USize) (h_n : n_usize.toNat = n)
       (h_i : i.toNat ≤ n) (acc : Vector β i.toNat) : m (Vector β (n + 1)) := do
@@ -85,11 +94,13 @@ where
     else
       return acc.push cur |>.cast (by omega)
 
+-- proof-specific: The left scan pushes before converting the incremented index.
 private theorem scanlM_loop_cast [Monad m] {f : β → α → m β} {as : Vector α n} {cur : β}
     {j₁ j₂ : Nat} (hj : j₁ = j₂) (h₁ : j₁ ≤ n) (acc : Vector β j₁) :
-    scanlM.loop f as cur j₂ (hj ▸ h₁) (acc.cast hj) = scanlM.loop f as cur j₁ h₁ acc := by
+    scanlM.loop f as cur j₂ (by rwa [← hj]) (acc.cast hj) = scanlM.loop f as cur j₁ h₁ acc := by
   subst hj; rfl
 
+-- proof-specific: Both left scan loops accumulate the same prefix at each index.
 private theorem scanlM_loop_eq_scanlMFast_loop [Monad m]
     {f : β → α → m β} {as : Vector α n} {h_su : n < USize.size}
     (cur : β) (i : USize) (n_usize : USize) (h_n : n_usize.toNat = n)
@@ -118,7 +129,8 @@ private theorem scanlM_loop_eq_scanlMFast_loop [Monad m]
     rw [← ih next (i + 1) (by omega) ((acc.push cur).cast hinc.symm) (by omega)]
     exact (scanlM_loop_cast hinc.symm (by omega) (acc.push cur)).symm
 
-private theorem scanlM_eq_scanlMFast [Monad m]
+/-- The fast left scan agrees with `scanlM` when the length fits in a `USize`. -/
+theorem scanlM_eq_scanlMFast [Monad m]
     {f : β → α → m β} {init : β} {as : Vector α n} {h_su : n < USize.size} :
     scanlM f init as = scanlMFast f init as h_su := by
   unfold scanlM scanlMFast
@@ -131,13 +143,15 @@ private theorem scanlM_eq_scanlMFast [Monad m]
   exact scanlM_loop_eq_scanlMFast_loop init 0 (USize.ofNat n)
     (USize.toNat_ofNat_of_le_of_lt h_su (Nat.le_refl n)) (by simp [h0]) #v[]
 
+/-- Computes the monadic right scan using `USize` indices. -/
 @[inline]
-private def scanrMFast [Monad m] (f : α → β → m β) (init : β) (as : Vector α n)
+def scanrMFast [Monad m] (f : α → β → m β) (init : β) (as : Vector α n)
     (h_su : n < USize.size) : m (Vector β (n + 1)) :=
   have h_n := USize.toNat_ofNat_of_le_of_lt h_su (Nat.le_refl n)
   loop init (i := USize.ofNat n) (n_usize := USize.ofNat n)
     (h_n := h_n) (h_i := by simp [h_n]) (acc := Vector.replicate (n + 1) init)
 where
+  /-- Writes the partial results of the right scan into the output vector. -/
   @[specialize]
   loop (cur : β) (i n_usize : USize) (h_n : n_usize.toNat = n)
       (h_i : i.toNat ≤ n) (acc : Vector β (n + 1)) : m (Vector β (n + 1)) := do
@@ -176,86 +190,68 @@ where
     else
       return (acc.push cur).reverse.cast (by omega)
 
-private theorem scanrM_loop_cast [Monad m] {f : α → β → m β} {as : Vector α n} {cur : β}
-    {j₁ j₂ : Nat} (hj : j₁ = j₂) (h₁ : j₁ ≤ n) (acc : Vector β (n - j₁)) :
-    scanrM.loop f as cur j₂ (hj ▸ h₁) (acc.cast (by rw [hj])) =
-      scanrM.loop f as cur j₁ h₁ acc := by
-  subst hj; rfl
-
+-- proof-specific: The right scan stores its completed suffix in reverse order in acc.
 private theorem scanrM_loop_eq_scanrMFast_loop [Monad m]
-    {f : α → β → m β} {as : Vector α n} :
-    ∀ (k : Nat) (cur : β) (i : USize) (n_usize : USize) (h_n : n_usize.toNat = n)
+    {f : α → β → m β} {as : Vector α n} (k : Nat) :
+    ∀ (cur : β) (i n_usize : USize) (h_n : n_usize.toNat = n)
       (h_i : i.toNat ≤ n) (h_k : i.toNat = k)
-      (acc : Vector β (n - i.toNat)) (fastAcc : Vector β (n + 1))
-      (_hcur : fastAcc[i.toNat]'(by omega) = cur)
-      (_hrest : ∀ (j : Nat) (hj₁ : i.toNat < j) (hj₂ : j ≤ n),
+      (acc : Vector β (n - k)) (fastAcc : Vector β (n + 1))
+      (_hcur : fastAcc[k]'(by omega) = cur)
+      (_hrest : ∀ (j : Nat) (hj₁ : k < j) (hj₂ : j ≤ n),
         fastAcc[j]'(by omega) = acc[n - j]'(by omega)),
-      scanrM.loop f as cur i.toNat h_i acc =
-        scanrMFast.loop f as cur i n_usize h_n h_i fastAcc
-  | 0, cur, i, n_usize, h_n, h_i, h_k, acc, fastAcc, hcur, hrest => by
+      scanrM.loop f as cur k (by omega) acc =
+        scanrMFast.loop f as cur i n_usize h_n h_i fastAcc := by
+  induction k with
+  | zero =>
+    intro cur i n_usize h_n h_i h_k acc fastAcc hcur hrest
     rw [scanrM.loop, scanrMFast.loop]
-    have hnot : ¬ (0 < i) := by
-      rw [USize.lt_iff_toNat_lt, USize.toNat_zero, h_k]
-      exact Nat.lt_irrefl 0
-    simp only [h_k, Nat.lt_irrefl, hnot, ↓reduceDIte]
+    have hnot : ¬ 0 < i := by simp [USize.lt_iff_toNat_lt, h_k]
+    simp only [Nat.lt_irrefl, hnot, ↓reduceDIte]
     congr 1
     apply Vector.ext
     intro j hj
     rw [Vector.getElem_cast, Vector.getElem_reverse, Vector.getElem_push]
     by_cases hj0 : j = 0
-    · subst hj0
-      simp [← hcur, h_k]
-    · have hidx : n - i.toNat + 1 - 1 - j < n - i.toNat := by omega
-      simp only [hidx, ↓reduceDIte]
-      have := hrest j (by omega) (by omega)
-      rw [this]
-      congr 1
-      omega
-  | k + 1, cur, i, n_usize, h_n, h_i, h_k, acc, fastAcc, hcur, hrest => by
+    · subst j
+      simp [← hcur]
+    · have hidx : n - 0 + 1 - 1 - j < n - 0 := by omega
+      rw [dite_eq_left hidx]
+      simpa using (hrest j (by omega) (by omega)).symm
+  | succ k ih =>
+    intro cur i n_usize h_n h_i h_k acc fastAcc hcur hrest
     rw [scanrM.loop, scanrMFast.loop]
-    have hgt_nat : 0 < i.toNat := by omega
-    have hgt : 0 < i := by rw [USize.lt_iff_toNat_lt, USize.toNat_zero]; exact hgt_nat
-    have hpred : (i - 1).toNat = i.toNat - 1 := USize.pred_toNat hgt
-    simp only [hgt_nat, hgt, ↓reduceDIte]
-    have huget : as.uget (i - 1) (by omega) = as[i.toNat - 1] := by
-      change as[(i - 1).toNat]'(by omega) = as[i.toNat - 1]
-      simp [hpred]
+    have hgt : 0 < i := by simp [USize.lt_iff_toNat_lt, h_k]
+    have hpred : (i - 1).toNat = k := by rw [USize.pred_toNat hgt]; omega
+    simp only [Nat.zero_lt_succ, hgt, ↓reduceDIte]
+    have huget : as.uget (i - 1) (by omega) = as[k]'(by omega) := by
+      -- The vector reads the same entry at the natural value of the machine index.
+      change as[(i - 1).toNat]'(by omega) = _
+      simp only [hpred]
     rw [huget]
     apply bind_congr
     intro next
-    have huset : fastAcc.uset (i - 1) next (by omega) =
-        fastAcc.set (i - 1).toNat next (by omega) := by
-      apply Vector.toArray_inj.mp
-      simp [uset, Array.uset_eq_set]
-    have hstep := scanrM_loop_eq_scanrMFast_loop (f := f) (as := as)
-      k next (i - 1) n_usize h_n (by omega) (by omega)
-      ((acc.push cur).cast (by omega))
-      (fastAcc.uset (i - 1) next (by omega))
-      (by rw [huset, Vector.getElem_set_self])
-      (by
-        intro j hj₁ hj₂
-        rw [huset, Vector.getElem_set_ne (h := by omega), Vector.getElem_cast,
-          Vector.getElem_push]
-        by_cases hji : j = i.toNat
-        · subst hji
-          have : ¬ (n - i.toNat < n - i.toNat) := Nat.lt_irrefl _
-          simpa [this] using hcur
-        · have : n - j < n - i.toNat := by omega
-          simpa [this] using hrest j (by omega) hj₂)
-    rw [← hstep]
-    exact (scanrM_loop_cast hpred.symm (by omega) ((acc.push cur).cast (by omega))).symm
+    refine ih next (i - 1) n_usize h_n (by omega) hpred ((acc.push cur).cast (by omega))
+      (fastAcc.uset (i - 1) next (by omega)) ?_ ?_
+    · simp only [uset_eq_set, hpred, Vector.getElem_set_self]
+    · intro j hj₁ hj₂
+      rw [uset_eq_set, Vector.getElem_set_ne (h := by omega), Vector.getElem_cast,
+        Vector.getElem_push]
+      by_cases hji : j = k + 1
+      · subst j
+        simpa using hcur
+      · have hlt : n - j < n - (k + 1) := by omega
+        simpa only [hlt, ↓reduceDIte] using hrest j (by omega) hj₂
 
-private theorem scanrM_eq_scanrMFast [Monad m]
+/-- The fast right scan agrees with `scanrM` when the length fits in a `USize`. -/
+theorem scanrM_eq_scanrMFast [Monad m]
     {f : α → β → m β} {init : β} {as : Vector α n} {h_su : n < USize.size} :
     scanrM f init as = scanrMFast f init as h_su := by
   unfold scanrM scanrMFast
   have h_n := USize.toNat_ofNat_of_le_of_lt h_su (Nat.le_refl n)
-  rw [← scanrM_loop_eq_scanrMFast_loop (f := f) (as := as)
-    n init (USize.ofNat n) (USize.ofNat n) h_n (by omega) h_n
+  exact scanrM_loop_eq_scanrMFast_loop (f := f) (as := as) n init
+    (USize.ofNat n) (USize.ofNat n) h_n (by omega) h_n
     (#v[].cast (by omega)) (Vector.replicate (n + 1) init)
-    (by simp)
-    (by intro k hk₁ hk₂; omega)]
-  exact (scanrM_loop_cast h_n.symm (Nat.le_refl n) (#v[].cast (by omega))).symm
+    (by simp) (by intro j hj₁ hj₂; omega)
 
 /--
 Fold a function `f` over the list from the left, returning the vector of partial results.

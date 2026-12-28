@@ -137,7 +137,7 @@ unchanged. This agrees with the Unicode case folding algorithm for ASCII charact
 abbrev caseFoldAsciiOnly := Char.toLower
 
 /--
-Bool-valued comparison of two `Char`s for *ASCII*-case insensitive equality.
+Bool-valued comparison of two `Char`s for _ASCII_-case insensitive equality.
 
 ```
 #eval beqCaseInsensitiveAsciiOnly 'a' 'A' -- true

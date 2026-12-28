@@ -11,6 +11,10 @@ import all Init.Data.Array.Basic -- for unfolding `Array.allDiff`
 import Batteries.Data.Array.Lemmas
 import Batteries.Data.Array.Scan
 
+/-!
+# Lemmas about `Vector`
+-/
+
 public section
 
 namespace Vector
@@ -18,7 +22,7 @@ namespace Vector
 theorem toArray_injective : ∀ {v w : Vector α n}, v.toArray = w.toArray → v = w
   | {..}, {..}, rfl => rfl
 
-/-! ### mk lemmas -/
+/-! ## mk lemmas -/
 
 @[simp] theorem get_mk (a : Array α) (h : a.size = n) (i) :
     (Vector.mk a h).get i = a[i] := rfl
@@ -29,28 +33,24 @@ theorem toArray_injective : ∀ {v w : Vector α n}, v.toArray = w.toArray → v
 @[simp] theorem uget_mk (a : Array α) (h : a.size = n) (i) (hi : i.toNat < n) :
     (Vector.mk a h).uget i hi = a.uget i (by simp [h, hi]) := rfl
 
-/-! ### uset lemmas -/
+/-! ## uset lemmas -/
 
-@[simp, grind =]
-theorem uset_eq_set (xs : Vector α n) (i : USize) (v : α) (h : i.toNat < n) :
-    xs.uset i v h = xs.set i.toNat v h := by
-  apply toArray_inj.mp
-  simp [uset, Array.uset_eq_set]
-
+/-- Converting a vector to an array commutes with `uset`. -/
 theorem toArray_uset (xs : Vector α n) (i : USize) (v : α) (h : i.toNat < n) :
-    (xs.uset i v h).toArray = xs.toArray.uset i v (xs.size_toArray.symm ▸ h) := rfl
+    (xs.uset i v h).toArray = xs.toArray.uset i v (by rwa [size_toArray]) := rfl
 
-/-! ### allDiff lemmas -/
+/-! ## allDiff lemmas -/
 
-private theorem array_allDiffAuxAux_eq_true [BEq α] (as : Array α) (a : α) :
-    ∀ (i : Nat) (hi : i < as.size),
-      Array.allDiffAuxAux as a i hi = true ↔
-        ∀ (j : Nat) (hj : j < i), (a == as[j]'(Nat.lt_trans hj hi)) = false
-  | 0, _ => by simp [Array.allDiffAuxAux]
-  | i + 1, hi => by
+-- proof-specific: The inner allDiff loop compares one element with its predecessors.
+private theorem array_allDiffAuxAux_eq_true [BEq α] (as : Array α) (a : α)
+    (i : Nat) (hi : i < as.size) :
+    Array.allDiffAuxAux as a i hi = true ↔
+      ∀ (j : Nat) (hj : j < i), (a == as[j]'(Nat.lt_trans hj hi)) = false := by
+  induction i with
+  | zero => simp [Array.allDiffAuxAux]
+  | succ i ih =>
     have hi' : i < as.size := Nat.lt_trans (Nat.lt_succ_self i) hi
-    rw [Array.allDiffAuxAux, Bool.and_eq_true, bne, Bool.not_eq_true',
-      array_allDiffAuxAux_eq_true as a i hi']
+    rw [Array.allDiffAuxAux, Bool.and_eq_true, bne, Bool.not_eq_true', ih hi']
     constructor
     · rintro ⟨h1, h2⟩ j hj
       by_cases hji : j = i
@@ -59,23 +59,24 @@ private theorem array_allDiffAuxAux_eq_true [BEq α] (as : Array α) (a : α) :
     · intro h
       exact ⟨h i (Nat.lt_succ_self i), fun j hj => h j (Nat.lt_succ_of_lt hj)⟩
 
-private theorem array_allDiffAux_eq_true [BEq α] (as : Array α) :
-    ∀ (k i : Nat), as.size - i = k →
-      (Array.allDiffAux as i = true ↔
-        ∀ (j m : Nat) (hj : j < as.size) (hm : m < as.size),
-          i ≤ m → j < m → (as[m] == as[j]) = false)
-  | 0, i, hk => by
+-- proof-specific: The outer allDiff loop tests the pairs whose later index is at least i.
+private theorem array_allDiffAux_eq_true [BEq α] (as : Array α)
+    (k i : Nat) (hk : as.size - i = k) :
+    Array.allDiffAux as i = true ↔
+      ∀ (j m : Nat) (hj : j < as.size) (hm : m < as.size),
+        i ≤ m → j < m → (as[m] == as[j]) = false := by
+  induction k generalizing i with
+  | zero =>
     rw [Array.allDiffAux]
     have hge : ¬ i < as.size := by omega
     simp only [hge, ↓reduceDIte, true_iff]
     intro j m _ hm him _
     omega
-  | k + 1, i, hk => by
+  | succ k ih =>
     rw [Array.allDiffAux]
     have hlt : i < as.size := by omega
     simp only [hlt, ↓reduceDIte, Bool.and_eq_true]
-    rw [array_allDiffAuxAux_eq_true as as[i] i hlt,
-      array_allDiffAux_eq_true as k (i + 1) (by omega)]
+    rw [array_allDiffAuxAux_eq_true as as[i] i hlt, ih (i + 1) (by omega)]
     constructor
     · rintro ⟨h1, h2⟩ j m hj hm him hjm
       by_cases hmi : m = i
@@ -85,9 +86,11 @@ private theorem array_allDiffAux_eq_true [BEq α] (as : Array α) :
       exact ⟨fun j hj => h j i (Nat.lt_trans hj hlt) hlt (Nat.le_refl i) hj,
         fun j m hj hm him hjm => h j m hj hm (by omega) hjm⟩
 
+/-- A vector and its underlying array have the same `allDiff` result. -/
 theorem allDiff_eq_toArray_allDiff [BEq α] (as : Vector α n) :
     as.allDiff = as.toArray.allDiff := rfl
 
+/-- `allDiff` succeeds exactly when each element compares unequal to every earlier one. -/
 theorem allDiff_eq_true_iff_getElem [BEq α] (as : Vector α n) :
     as.allDiff = true ↔
       ∀ (i j : Nat) (hi : i < n) (hj : j < n), i < j → (as[j] == as[i]) = false := by
@@ -95,11 +98,13 @@ theorem allDiff_eq_true_iff_getElem [BEq α] (as : Vector α n) :
     array_allDiffAux_eq_true as.toArray as.toArray.size 0 (Nat.sub_zero _)]
   simp only [Nat.zero_le, true_implies, size_toArray, getElem_toArray]
 
+/-- `allDiff` tests pairwise inequality on the list, comparing later elements first. -/
 theorem allDiff_eq_true_iff_pairwise [BEq α] (as : Vector α n) :
     as.allDiff = true ↔ as.toList.Pairwise (fun a b => (b == a) = false) := by
   rw [allDiff_eq_true_iff_getElem, List.pairwise_iff_getElem]
   simp only [length_toList, getElem_toList]
 
+/-- With lawful equality, `allDiff` succeeds exactly when the list has no duplicates. -/
 @[simp]
 theorem allDiff_eq_true_iff_nodup [BEq α] [LawfulBEq α] (as : Vector α n) :
     as.allDiff = true ↔ as.toList.Nodup := by
@@ -107,22 +112,24 @@ theorem allDiff_eq_true_iff_nodup [BEq α] [LawfulBEq α] (as : Vector α n) :
     List.pairwise_iff_getElem]
   simp [beq_eq_false_iff_ne, ne_comm]
 
+/-- With lawful equality, `allDiff` fails exactly when the list contains a duplicate. -/
 theorem allDiff_eq_false_iff_not_nodup [BEq α] [LawfulBEq α] (as : Vector α n) :
     as.allDiff = false ↔ ¬ as.toList.Nodup := by
   rw [← Bool.not_eq_true, allDiff_eq_true_iff_nodup]
 
+/-- The empty vector has pairwise distinct elements. -/
 @[simp]
 theorem allDiff_empty [BEq α] : (#v[] : Vector α 0).allDiff = true := by
   rw [allDiff_eq_true_iff_getElem]
   intro i _ hi
   omega
 
-/-! ### back lemmas -/
+/-! ## back lemmas -/
 
 @[simp] theorem back_push {xs : Vector α n} {x : α} : (xs.push x).back = x := by
   simp [back_eq_getElem]
 
-/-! ### tail lemmas -/
+/-! ## tail lemmas -/
 
 theorem tail_eq_of_zero {v : Vector α 0} : v.tail = #v[] := Vector.eq_empty
 
@@ -148,7 +155,7 @@ theorem toList_tail {v : Vector α n} :
       congr 1
       omega
 
-/-! ### getElem lemmas -/
+/-! ## getElem lemmas -/
 
 theorem getElem_tail {v : Vector α n} {i : Nat} (hi : i < n - 1) :
     v.tail[i] = v[i + 1] :=
@@ -157,7 +164,7 @@ theorem getElem_tail {v : Vector α n} {i : Nat} (hi : i < n - 1) :
     getElem_congr_coll tail_eq_of_ne_zero |>.trans <|
     getElem_eraseIdx (Nat.zero_lt_succ _) hi
 
-/-! ### get lemmas -/
+/-! ## get lemmas -/
 
 theorem get_eq_getElem (v : Vector α n) (i : Fin n) : v.get i = v[(i : Nat)] := rfl
 
@@ -211,7 +218,7 @@ theorem swap_last_pop_perm {v : Vector α (n+1)} {i : Fin (n+1)} (hi : i.val < n
 theorem get_tail (v : Vector α (n + 1)) (i : Fin n) :
     v.tail.get i = v.get i.succ := getElem_tail _
 
-/-! ### finIdxOf? lemmas -/
+/-! ## finIdxOf? lemmas -/
 
 @[simp]
 theorem finIdxOf?_empty [BEq α] (v : Vector α 0) : v.finIdxOf? a = none := by
@@ -284,7 +291,7 @@ theorem toArray_scanrM [Monad m] [LawfulMonad m] {f : α → β → m β} {as : 
     Vector.toArray <$> as.scanrM f init = as.toArray.scanrM f init := by
   simp_all [scanrM, Array.scanrM, scanrM.loop_toArray]
 
-/-! ### scanlM/scanrM lemmas -/
+/-! ## scanlM/scanrM lemmas -/
 
 @[simp, grind =]
 theorem toList_scanlM [Monad m] [LawfulMonad m] {f : β → α → m β} {as : Vector α n} :
@@ -352,7 +359,7 @@ theorem scanrM_map [Monad m] [LawfulMonad m] {f : α₁ → α₂} {g : α₂ �
   rw [← _root_.map_inj_right toArray_inj.mp]
   simp only [toArray_scanrM, toArray_map, Array.scanrM_map]
 
-/-! ### scanl/scanr lemmas -/
+/-! ## scanl/scanr lemmas -/
 
 theorem scanl_eq_scanlM {f : β → α → β} {as : Vector α n} :
     as.scanl f init = (as.scanlM (m := Id) (pure <| f · ·) init).run := by

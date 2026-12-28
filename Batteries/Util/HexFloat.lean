@@ -38,6 +38,10 @@ def parse (s : String) : Except String (Bool × Nat × Int) := do
   let (body, expStr) := match cs.splitOn 'p' with
     | [b, e] => (b, e)
     | _ => (cs, ['0'])
+  -- `String.toInt?` alone would accept `_` separators, and a second sign after a leading `+`
+  let expDigits := if expStr.head?.any (· ∈ ['+', '-']) then expStr.tail else expStr
+  if expDigits.isEmpty || expDigits.any (!·.isDigit) then
+    throw s!"bad exponent: {String.ofList expStr}"
   let expStr := if expStr.head? == some '+' then expStr.tail else expStr
   let exp : Int ← match (String.ofList expStr).toInt? with
     | some e => pure e
@@ -45,6 +49,7 @@ def parse (s : String) : Except String (Bool × Nat × Int) := do
   let (ip, fp) := match body.splitOn '.' with
     | [i, f] => (i, f)
     | _ => (body, [])
+  if ip.isEmpty && fp.isEmpty then throw s!"missing hex digits: {s}"
   let digit (c : Char) : Except String Nat :=
     if '0' ≤ c ∧ c ≤ '9' then pure (c.toNat - '0'.toNat)
     else if 'a' ≤ c ∧ c ≤ 'f' then pure (c.toNat - 'a'.toNat + 10)
