@@ -40,7 +40,7 @@ end Imp
 
 namespace Imp
 
-/-! ### `toListUnordered` and its length -/
+/-! # `toListUnordered` and its length -/
 
 /-- The length of the contents list of a `HeapNode` is its `realSize`. -/
 theorem HeapNode.length_toListUnordered : ∀ s : HeapNode α, s.toListUnordered.length = s.realSize
@@ -60,7 +60,7 @@ theorem Heap.length_toListUnordered : ∀ s : Heap α, s.toListUnordered.length 
     simp only [Heap.realSize]
     omega
 
-/-! ### The minimum of a heap -/
+/-! # The minimum of a heap -/
 
 /-- In a well-formed forest with root `a`, every element satisfies `le a`. -/
 theorem HeapNode.WF.le_of_mem_toListUnordered {le : α → α → Bool} [TotalBLE le] {a : α}
@@ -196,7 +196,7 @@ theorem Heap.toListUnordered_head?_tail (s : Heap α) :
 end Imp
 end BinomialHeap
 
-/-! ### Contents (`toListUnordered`) of the `BinomialHeap` operations -/
+/-! # Contents (`toListUnordered`) of the `BinomialHeap` operations -/
 
 /-- The empty heap has no contents. -/
 theorem BinomialHeap.toListUnordered_empty : (empty : BinomialHeap α le).toListUnordered = [] :=
@@ -275,7 +275,7 @@ theorem BinomialHeap.toListUnordered_head?_tail (b : BinomialHeap α le) :
   obtain ⟨h, -⟩ := b
   exact Imp.Heap.toListUnordered_head?_tail h
 
-/-! ### The minimum of a `BinomialHeap` -/
+/-! # The minimum of a `BinomialHeap` -/
 
 /-- `head?` returns `none` exactly on the empty heap. -/
 theorem BinomialHeap.head?_eq_none_iff {b : BinomialHeap α le} :

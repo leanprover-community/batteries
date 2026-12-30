@@ -484,7 +484,7 @@ theorem Heap.WF.tail (hwf : (s : Heap α).WF le n) : (s.tail le).WF le 0 := by
   | none => exact Heap.WF.nil
   | some tl => exact hwf.tail? eq
 
-/-! ### Contents (`toListUnordered`) of heap operations -/
+/-! # Contents (`toListUnordered`) of heap operations -/
 
 /-- Auxiliary permutation rearrangement: swapping the two middle components. -/
 private theorem perm_append_append_middle_swap {l₁ l₂ l₃ l₄ : List α} :
