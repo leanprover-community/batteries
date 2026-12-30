@@ -110,7 +110,7 @@ def sortDedup [ord : Ord α] (xs : Array α) : Array α :=
   have := ord.toBEq
   dedupSorted <| xs.qsort (compare · · |>.isLT)
 
-/-! ### Specification of `merge` -/
+/-! # Specification of `merge` -/
 
 /-- Auxiliary specification of `merge.go`, the inner loop of `merge`: the result is the
 accumulator extended by the merge of the remaining suffixes of the inputs. -/
