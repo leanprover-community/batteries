@@ -6,6 +6,10 @@ Authors: Leonardo de Moura
 
 module
 
+/-!
+# Definitions on `List`
+-/
+
 public section
 
 namespace List
@@ -52,13 +56,25 @@ open Option Nat
 `after p xs` is the suffix of `xs` after the first element that satisfies
 `p`, not including that element.
 ```lean
-after      (· == 1) [0, 1, 2, 3] = [2, 3]
-drop_while (· != 1) [0, 1, 2, 3] = [1, 2, 3]
+example : [0, 1, 2, 3].after (· == 1) = [2, 3] := rfl
+example : [0, 1, 2, 3].dropWhile (· != 1) = [1, 2, 3] := rfl
 ```
 -/
 @[specialize] def after (p : α → Bool) : List α → List α
   | [] => []
   | x :: xs => bif p x then xs else after p xs
+
+@[simp, grind =] theorem after_nil (p : α → Bool) : after p [] = [] := (rfl)
+
+@[grind =] theorem after_cons (p : α → Bool) (x : α) (xs : List α) :
+    after p (x :: xs) = if p x then xs else after p xs := by
+  cases h : p x <;> simp [after, h]
+
+theorem after_eq_tail_dropWhile (p : α → Bool) (l : List α) :
+    after p l = (l.dropWhile (!p ·)).tail := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih => cases h : p x <;> simp [after, h, ih]
 
 /-- Replaces the first element of the list for which `f` returns `some` with the returned value. -/
 @[expose, simp] def replaceF (f : α → Option α) : List α → List α
@@ -142,6 +158,16 @@ elements `x`.
 
 @[simp] theorem takeD_nil (n) (a : α) : takeD n [] a = replicate n a := by
   induction n <;> simp [*, replicate_succ]
+
+@[simp] theorem splitAtD_eq (n : Nat) (l : List α) (dflt : α) :
+    splitAtD n l dflt = (takeD n l dflt, l.drop n) :=
+  go n l []
+where
+  /-- Auxiliary for `splitAtD_eq`. -/
+  go : ∀ n l acc, splitAtD.go dflt n l acc = (acc.reverse ++ takeD n l dflt, l.drop n)
+  | n+1, x :: xs, acc => by simp [splitAtD.go, go n xs]
+  | 0, xs, acc => by simp [splitAtD.go]
+  | n+1, [], acc => by simp [splitAtD.go, reverseAux_eq, replicate_succ]
 
 /-- Tail-recursive version of `takeD`. -/
 @[expose] def takeDTR (n : Nat) (l : List α) (dflt : α) : List α := go n l #[] where
@@ -536,6 +562,10 @@ def sigmaTR {σ : α → Type _} (l₁ : List α) (l₂ : ∀ a, List (σ a)) : 
 def ofFnNthVal {n} (f : Fin n → α) (i : Nat) : Option α :=
   if h : i < n then some (f ⟨i, h⟩) else none
 
+theorem ofFnNthVal_eq_getElem?_ofFn {n} (f : Fin n → α) (i : Nat) :
+    ofFnNthVal f i = (ofFn f)[i]? := by
+  simp [ofFnNthVal, List.getElem?_ofFn]
+
 /-- `Disjoint l₁ l₂` means that `l₁` and `l₂` have no elements in common. -/
 @[expose] def Disjoint (l₁ l₂ : List α) : Prop :=
   ∀ ⦃a⦄, a ∈ l₁ → a ∈ l₂ → False
@@ -612,7 +642,7 @@ where
     | [] => isTrue <| .singleton a
     | b :: l => haveI := (go b l); decidable_of_iff' _ isChain_cons_cons
 
-/-- **Deprecated:** Use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups` instead. -/
+/-- *Deprecated:* Use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups` instead. -/
 @[deprecated "use `reverse ∘ eraseDups ∘ reverse` or just `eraseDups`" (since := "2026-01-03")]
 abbrev eraseDup [BEq α] : List α → List α := pwFilter (· != ·)
 
@@ -668,6 +698,10 @@ def getRest [DecidableEq α] : List α → List α → Option (List α)
   | l, [] => some l
   | [], _ => none
   | x :: l, y :: l₁ => if x = y then getRest l l₁ else none
+
+theorem getRest_eq_some_iff [DecidableEq α] {l l₁ l₂ : List α} :
+    getRest l l₁ = some l₂ ↔ l = l₁ ++ l₂ := by
+  fun_induction getRest l l₁ <;> simp_all [eq_comm]
 
 /-- `List.dropSlice n m xs` removes a slice of length `m` at index `n` in list `xs`. -/
 @[expose, simp] def dropSlice : Nat → Nat → List α → List α
@@ -853,7 +887,7 @@ allSome [some 1, some 2] = some [1, 2]
 allSome [some 1, none  ] = none
 ```
 -/
-@[inline] def allSome (l : List (Option α)) : Option (List α) := l.mapM id
+@[expose, inline] def allSome (l : List (Option α)) : Option (List α) := l.mapM id
 
 /--
 `takeList as ns` extracts successive sublists from `as`. For `ns = n₁ ... nₘ`,
@@ -1025,6 +1059,11 @@ and `none` otherwise. -/
   | list, [] => some list
   | [], _ :: _ => none
   | a :: as, b :: bs => if a == b then dropPrefix? as bs else none
+
+theorem getRest_eq_dropPrefix? [DecidableEq α] : ∀ l l₁ : List α, getRest l l₁ = dropPrefix? l l₁
+  | _, [] => by simp [getRest, dropPrefix?]
+  | [], _ :: _ => by simp [getRest, dropPrefix?]
+  | _ :: l, _ :: l₁ => by simp [getRest, dropPrefix?, getRest_eq_dropPrefix? l l₁]
 
 /-- `dropSuffix? l s` returns
 `some r` if `l = r ++ s'` for some `s'` which is paiwise `==` to `s`,
