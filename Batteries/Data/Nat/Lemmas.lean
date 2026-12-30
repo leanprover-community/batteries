@@ -18,7 +18,7 @@ of the theory of natural numbers, we recommend using Mathlib.
 
 namespace Nat
 
-/-! ### rec/cases -/
+/-! ## rec/cases -/
 
 @[simp] theorem recAux_zero {motive : Nat → Sort _} (zero : motive 0)
     (succ : ∀ n, motive n → motive (n+1)) :
@@ -152,15 +152,90 @@ protected def sum_trichotomy (a b : Nat) : a < b ⊕' a = b ⊕' b < a :=
   | .eq => .inr (.inl (Nat.compare_eq_eq.1 h))
   | .gt => .inr (.inr (Nat.compare_eq_gt.1 h))
 
-/-! ### div/mod -/
+/-! ## div/mod -/
 
 -- TODO mod_core_congr, mod_def
 
 -- TODO div_core_congr, div_def
 
--- TODO cont_to_bool_mod_two
+theorem div_le_div_of_lt {a b : Nat} (n : Nat) (h : a < b) : a / n ≤ b / n :=
+  Nat.div_le_div_right (Nat.le_of_lt h)
 
-/-! ### ofBits -/
+theorem le_of_div_lt_div {n a b : Nat} (h : a / n < b / n) : a ≤ b :=
+  Nat.le_of_lt <| lt_of_div_lt_div h
+
+theorem mod_lt_mod_of_lt_of_div_eq {n a b : Nat} (h : a < b) (h0 : a / n = b / n) :
+    a % n < b % n := Nat.lt_of_add_lt_add_left (h0 ▸ div_add_mod b n ▸ div_add_mod a n ▸ h)
+
+theorem mod_le_mod_of_le_of_div_eq {n a b : Nat} (h : a ≤ b) (h0 : a / n = b / n) :
+    a % n ≤ b % n := Nat.le_of_add_le_add_left (h0 ▸ div_add_mod b n ▸ div_add_mod a n ▸ h)
+
+theorem lt_of_div_eq_of_mod_lt {n a b : Nat} (h0 : a / n = b / n) (h1 : a % n < b % n) : a < b :=
+  div_add_mod a n ▸ div_add_mod b n ▸ h0 ▸ Nat.add_lt_add_left h1 _
+
+theorem le_of_div_eq_of_mod_le {n a b : Nat} (h0 : a / n = b / n) (h1 : a % n ≤ b % n) : a ≤ b :=
+  div_add_mod a n ▸ div_add_mod b n ▸ h0 ▸ Nat.add_le_add_left h1 _
+
+theorem lt_div_mod_iff (n a b : Nat) :
+    a < b ↔ a / n < b / n ∨ a / n = b / n ∧ a % n < b % n :=
+  ⟨fun h => (Nat.lt_or_eq_of_le (Nat.div_le_div_of_lt n h)).imp_right <|
+    Iff.mpr ∘ and_iff_left_of_imp <| mod_lt_mod_of_lt_of_div_eq h,
+    (·.elim lt_of_div_lt_div <| And.elim lt_of_div_eq_of_mod_lt)⟩
+
+theorem le_div_mod_iff (n a b : Nat) :
+    a ≤ b ↔ a / n < b / n ∨ a / n = b / n ∧ a % n ≤ b % n :=
+  ⟨fun h => (Nat.lt_or_eq_of_le (Nat.div_le_div_right h)).imp_right <|
+      Iff.mpr ∘ and_iff_left_of_imp <| mod_le_mod_of_le_of_div_eq h,
+    (·.elim le_of_div_lt_div <| And.elim le_of_div_eq_of_mod_le)⟩
+
+/-! ## mkDivMod -/
+
+theorem mkDivMod_def (i : Nat) {n} (j : Fin n) : mkDivMod i j = n * i + j := rfl
+
+@[simp, grind =] theorem div_mkDivMod (i : Nat) {n} (j : Fin n) :
+    mkDivMod i j / n = i := ((Nat.mul_add_div j.pos ..)).trans
+  (Nat.add_eq_left.mpr <| Nat.div_eq_of_lt j.isLt)
+
+@[simp, grind =] theorem mod_mkDivMod (i : Nat) {n} (j : Fin n) :
+    mkDivMod i j % n = j := (Nat.mul_add_mod ..).trans (Nat.mod_eq_of_lt j.isLt)
+
+open Fin.NatCast in
+@[simp, grind =] theorem cast_mkDivMod (i : Nat) {n : Nat} (j : Fin n) :
+    haveI : NeZero n := ⟨Nat.ne_zero_of_lt j.isLt⟩
+    (mkDivMod i j : Fin n) = j := Fin.ext <| mod_mkDivMod ..
+
+theorem mkDivMod_div_add_mod (k : Nat) {n} (j : Fin n) :
+    mkDivMod (k / n) j + k % n = k + j :=
+  (Nat.add_right_comm ..).trans <| congrArg (· + j.val) (Nat.div_add_mod ..)
+
+theorem mkDivMod_div (k : Nat) {n} (j : Fin n) : mkDivMod (k / n) j = k + j - k % n :=
+  Nat.eq_sub_of_add_eq (k.mkDivMod_div_add_mod j)
+
+open Fin.NatCast in
+@[simp, grind =] theorem mkDivMod_div_cast (k : Nat) {n : Nat} [NeZero n] :
+    mkDivMod (k / n) (k : Fin n) = k := n.ext_div_mod (div_mkDivMod ..) (mod_mkDivMod ..)
+
+theorem mul_le_mkDivMod (i : Nat) {n} (j : Fin n) : n * i ≤ mkDivMod i j := Nat.le_add_right ..
+
+theorem mkDivMod_lt_mul_succ (i : Nat) {n} (j : Fin n) : mkDivMod i j < n * (i + 1) :=
+  Nat.add_lt_add_left j.isLt _
+
+theorem mkDivMod_lt_mul_of_lt {i m : Nat} {n} (h : i < m) (j : Fin n) : mkDivMod i j < m * n :=
+  Nat.lt_of_lt_of_le (mkDivMod_lt_mul_succ ..) <| Nat.mul_comm m n ▸ Nat.mul_le_mul_left _ h
+
+@[simp, grind =] theorem mkDivMod_inj {i₁ i₂ : Nat} {n} {j₁ j₂ : Fin n} :
+    mkDivMod i₁ j₁ = mkDivMod i₂ j₂ ↔ i₁ = i₂ ∧ j₁ = j₂ := by
+  simp [n.ext_div_mod_iff (mkDivMod i₁ j₁), Fin.ext_iff]
+
+@[simp, grind =] theorem mkDivMod_lt_mkDivMod_iff {i₁ i₂ : Nat} {n} {j₁ j₂ : Fin n} :
+    mkDivMod i₁ j₁ < mkDivMod i₂ j₂ ↔ i₁ < i₂ ∨ i₁ = i₂ ∧ j₁ < j₂ := by
+  simp [n.lt_div_mod_iff (mkDivMod i₁ j₁), Fin.lt_def]
+
+@[simp, grind =] theorem mkDivMod_le_mkDivMod_iff {i₁ i₂ : Nat} {n} {j₁ j₂ : Fin n} :
+    mkDivMod i₁ j₁ ≤ mkDivMod i₂ j₂ ↔ i₁ < i₂ ∨ i₁ = i₂ ∧ j₁ ≤ j₂ := by
+  simp [n.le_div_mod_iff (mkDivMod i₁ j₁), Fin.le_def]
+
+/-! ## ofBits -/
 
 @[simp] theorem ofBits_zero (f : Fin 0 → Bool) : ofBits f = 0 := rfl
 
@@ -205,7 +280,7 @@ theorem testBit_ofBits (f : Fin n → Bool) :
 theorem ofBits_testBit (x n) : ofBits (fun i : Fin n => x.testBit i) = x % 2 ^ n := by
   apply eq_of_testBit_eq; simp [testBit_ofBits]
 
-/-! ### toString -/
+/-! ## toString -/
 
 private theorem toDigits_append_toDigits_pow_length
     (a b : Nat) (ha : a ≠ 0) :
@@ -228,16 +303,40 @@ theorem toString_append_toString (a b : Nat) (ha : a ≠ 0) :
   simpa only [Nat.toString_eq_ofList_toDigits, String.ofList_append, String.length_ofList] using
     congrArg String.ofList (toDigits_append_toDigits_pow_length a b ha)
 
-/-! ### Misc -/
+/-! ## Misc -/
 
 theorem mul_add_lt_mul_of_lt_of_lt {m n x y : Nat} (hx : x < m) (hy : y < n) :
-    n * x + y < m * n := calc
-  _ < n * x + n := Nat.add_lt_add_left hy _
-  _ = n * (x + 1) := Nat.mul_add_one .. |>.symm
-  _ ≤ n * m := Nat.mul_le_mul_left _ hx
-  _ = m * n := Nat.mul_comm ..
+    n * x + y < m * n := mkDivMod_lt_mul_of_lt hx ⟨y, hy⟩
 
 theorem add_mul_lt_mul_of_lt_of_lt {m n x y : Nat} (hx : x < m) (hy : y < n) :
     x + m * y < m * n := by
   rw [Nat.add_comm, Nat.mul_comm _ n]
   exact mul_add_lt_mul_of_lt_of_lt hy hx
+
+/-! ## log2 and sqrt -/
+
+theorem log2_mul_two_pow (m d : Nat) (hm : m ≠ 0) : (m * 2 ^ d).log2 = m.log2 + d := by
+  rw [Nat.mul_comm]
+  induction d <;>
+    simp_all [Nat.log2_two_mul, Nat.pow_succ', Nat.mul_assoc, Nat.mul_eq_zero, Nat.add_assoc]
+
+theorem le_sqrt {m n : Nat} : m ≤ n.sqrt ↔ m * m ≤ n :=
+  ⟨fun h => Nat.le_trans (mul_self_le_mul_self h) (sqrt_le n),
+    fun h => le_of_lt_succ <| Nat.mul_self_lt_mul_self_iff.mp <|
+      Nat.lt_of_le_of_lt h (lt_succ_sqrt n)⟩
+
+theorem sqrt_lt {m n : Nat} : m.sqrt < n ↔ m < n * n := by
+  rw [← Decidable.not_iff_not]
+  simp [le_sqrt]
+
+theorem sqrt_eq_zero {n : Nat} : n.sqrt = 0 ↔ n = 0 := by
+  rw [← Decidable.not_iff_not]
+  simp [← Nat.one_le_iff_ne_zero, le_sqrt]
+
+@[simp]
+theorem log2_sqrt (n : Nat) : n.sqrt.log2 = n.log2 / 2 := by
+  by_cases hn : n = 0
+  · subst hn; rfl
+  suffices ∀ a, a ≤ n.sqrt.log2 ↔ a ≤ n.log2 / 2 from
+    Nat.le_antisymm (this _ |>.mp (Nat.le_refl _)) (this _ |>.mpr (Nat.le_refl _))
+  simp [Nat.le_log2, sqrt_eq_zero, hn, le_sqrt, Nat.le_div_iff_mul_le, ← Nat.pow_add, Nat.mul_two]
