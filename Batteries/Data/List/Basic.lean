@@ -1031,7 +1031,8 @@ def zipWith₄ (f : α → β → γ → δ → ε) : List α → List β → Li
 
 @[simp] theorem zipWith₄_cons_cons_cons_cons {f : α → β → γ → δ → ε} {x : α} {xs : List α}
     {y : β} {ys : List β} {z : γ} {zs : List γ} {u : δ} {us : List δ} :
-    zipWith₄ f (x :: xs) (y :: ys) (z :: zs) (u :: us) = f x y z u :: zipWith₄ f xs ys zs us := (rfl)
+    zipWith₄ f (x :: xs) (y :: ys) (z :: zs) (u :: us) =
+      f x y z u :: zipWith₄ f xs ys zs us := (rfl)
 
 @[simp] theorem length_zipWith₄ {f : α → β → γ → δ → ε} {xs : List α} {ys : List β}
     {zs : List γ} {us : List δ} :
@@ -1091,7 +1092,8 @@ def mapWithPrefixSuffixAux {α β} (f : List α → α → List α → β) : Lis
 
 @[simp] theorem mapWithPrefixSuffixAux_cons {f : List α → α → List α → β} {prev : List α}
     {h : α} {t : List α} :
-    mapWithPrefixSuffixAux f prev (h :: t) = f prev h t :: mapWithPrefixSuffixAux f (prev.concat h) t := (rfl)
+    mapWithPrefixSuffixAux f prev (h :: t) =
+      f prev h t :: mapWithPrefixSuffixAux f (prev.concat h) t := (rfl)
 
 @[simp] theorem length_mapWithPrefixSuffixAux {f : List α → α → List α → β} {prev l : List α} :
     (mapWithPrefixSuffixAux f prev l).length = l.length := by
