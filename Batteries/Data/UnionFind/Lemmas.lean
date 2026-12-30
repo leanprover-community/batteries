@@ -143,7 +143,7 @@ theorem equiv_union {self : UnionFind} {x y : Fin self.size} :
     Equiv self a b ∨ Equiv self a x ∧ Equiv self y b ∨ Equiv self a y ∧ Equiv self x b := by
   simp [union]; rw [equiv_link (by simp [← rootD_eq_self, rootD_rootD])]; simp [equiv_find]
 
-/-! ### `mkEmpty` -/
+/-! # `mkEmpty` -/
 
 @[simp] theorem arr_mkEmpty (c : Nat) : (mkEmpty c).arr = #[] := rfl
 @[simp] theorem size_mkEmpty (c : Nat) : (mkEmpty c).size = 0 := rfl
@@ -157,7 +157,7 @@ theorem equiv_union {self : UnionFind} {x y : Fin self.size} :
     (mkEmpty c).Equiv x y ↔ x = y := by
   simp [Equiv]
 
-/-! ### `!`/`D`/`N` variants -/
+/-! # `!`/`D`/`N` variants -/
 
 @[simp] theorem rootN_val (self : UnionFind) (x : Fin n) (h : n = self.size) :
     (self.rootN x h).val = self.rootD x := by
