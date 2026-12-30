@@ -18,7 +18,7 @@ are not necessary for the bitvector library.
 
 namespace Nat
 
-/-! ### and -/
+/-! ## and -/
 
 @[simp] theorem and_self_left (a b : Nat) : a &&& (a &&& b) = a &&& b := by
   apply Nat.eq_of_testBit_eq; simp
@@ -32,7 +32,7 @@ theorem and_left_comm (x y z : Nat) : x &&& (y &&& z) = y &&& (x &&& z) := by
 theorem and_right_comm (x y z : Nat) : (x &&& y) &&& z = (x &&& z) &&& y := by
   apply Nat.eq_of_testBit_eq; simp [Bool.and_right_comm]
 
-/-! ### or -/
+/-! ## or -/
 
 @[simp] theorem or_self_left (a b : Nat) : a ||| (a ||| b) = a ||| b := by
   apply Nat.eq_of_testBit_eq; simp
@@ -46,7 +46,7 @@ theorem or_left_comm (x y z : Nat) : x ||| (y ||| z) = y ||| (x ||| z) := by
 theorem or_right_comm (x y z : Nat) : (x ||| y) ||| z = (x ||| z) ||| y := by
   apply Nat.eq_of_testBit_eq; simp [Bool.or_right_comm]
 
-/-! ### xor -/
+/-! ## xor -/
 
 theorem xor_left_comm (x y z : Nat) : x ^^^ (y ^^^ z) = y ^^^ (x ^^^ z) := by
   apply Nat.eq_of_testBit_eq; simp only [testBit_xor, Bool.xor_left_comm, implies_true]
@@ -68,7 +68,7 @@ theorem eq_of_xor_eq_zero {x y : Nat} : x ^^^ y = 0 → x = y := by
 
 theorem xor_ne_zero_iff {x y : Nat} : x ^^^ y ≠ 0 ↔ x ≠ y := by simp
 
-/-! ### injectivity lemmas -/
+/-! ## injectivity lemmas -/
 
 theorem xor_right_injective {x : Nat} : Function.Injective (x ^^^ ·) := by
   intro y z h; rw [← xor_xor_cancel_left x y, ← xor_xor_cancel_left x z]; simp only [h]

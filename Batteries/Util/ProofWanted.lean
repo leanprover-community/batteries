@@ -5,9 +5,9 @@ Authors: David Thrane Christiansen, Kim Morrison
 -/
 module
 
-import Batteries.Tactic.Lint.Misc
+import Batteries.Linter.Misc
 public meta import Lean.Meta.Tactic.TryThis -- shake: keep
-import Lean.Parser.Command
+meta import Lean.Parser.Command
 
 /-!
 # The `theorem_wanted`, `def_wanted`, and `instance_wanted` commands
@@ -29,27 +29,27 @@ instead, and the error includes a `Try this:` suggestion to that effect.
 
 There are two flavours of wanted declaration:
 
-* **Opaque holes** — a bodyless `def_wanted`/`theorem_wanted`/`instance_wanted` (and any
+* *Opaque holes* — a bodyless `def_wanted`/`theorem_wanted`/`instance_wanted` (and any
   `theorem_wanted`/`proof_wanted`/`instance_wanted`, with or without a body). These elaborate to a
   private placeholder `def foo binders : DefWanted T := ⟨⟩` (resp. `ProofWanted T`). A `❰foo❱`
   reference desugars to a fresh parameter binder of type `DefWanted.Val (@foo …)` (resp. `.Stmt`),
   so `foo` appears in the recorded type but is never inhabited.
-* **Transparent (derived) defs** — a `def_wanted` *with a body*. This elaborates to a genuine
-  `@[reducible] def foo binders : DerivedWanted T := ⟨body⟩`, and `❰foo❱` *inlines* it (projecting
+* *Transparent (derived) defs* — a `def_wanted` _with a body_. This elaborates to a genuine
+  `@[reducible] def foo binders : DerivedWanted T := ⟨body⟩`, and `❰foo❱` _inlines_ it (projecting
   the carried value with `.val`), so `❰foo❱` is definitionally equal to `body`. This lets you build
   honest accessors and derived data on top of opaque holes — e.g. project a field out of a bundled
   wanted, with the projection actually reducing downstream — while the `DerivedWanted` wrapper keeps
   the declaration from being used directly as a value of `T` (only `❰…❱` accesses it).
 
-Either way, a `❰foo❱` reference surfaces `foo`'s own transitive *leaf*-hole dependencies as binders
+Either way, a `❰foo❱` reference surfaces `foo`'s own transitive _leaf_-hole dependencies as binders
 on the referencing declaration, threading them through; opaque holes stay as `d_…`/`h_…` binders,
 transparent intermediates are inlined away. Because the only un-filled pieces are opaque
 `DefWanted`/`ProofWanted` placeholders (never `axiom`/`sorry`), the whole construction is sound: a
-transparent def is a real definition *parametrised over* its hypothetical leaves.
+transparent def is a real definition _parametrised over_ its hypothetical leaves.
 
 `instance_wanted name : ClassT` is a variant of `def_wanted` whose payload must be a typeclass and
 whose declared name is registered file-locally, so a later wanted can use it via typeclass synth
-without an explicit `❰…❱` reference. Inclusion is *on use* (like `variable [inst]`): a later
+without an explicit `❰…❱` reference. Inclusion is _on use_ (like `variable [inst]`): a later
 declaration carries the instance binder only when its statement or body actually needs it, not
 unconditionally. (It is always an opaque hole, even with a body.)
 
@@ -77,7 +77,7 @@ type. Used by the desugaring of `❰foo❱` when `foo` is a `def_wanted`. -/
 @[reducible, nolint unusedArguments, expose]
 public def DefWanted.Val {α : Sort u} (_ : DefWanted α) : Sort u := α
 
-/-- Wrapper carrying the body of a *transparent* `def_wanted` (one given a `:= body`). Unlike the
+/-- Wrapper carrying the body of a _transparent_ `def_wanted` (one given a `:= body`). Unlike the
 empty `DefWanted`, it stores the value, so `❰foo❱` projects it back out and downstream definitional
 equalities go through; but the placeholder still has type `DerivedWanted T`, not `T`, so it
 cannot be used directly as an inhabitant of `T` — the intended access is via the `❰…❱` syntax,
@@ -106,7 +106,7 @@ def elabWantedRef : Term.TermElab := fun _ _ =>
     `proof_wanted`, `def_wanted`, or `instance_wanted`"
 
 /-- Which flavour of wanted-declaration a `❰foo❱` reference resolved to. The accessor and
-binder-name prefix depend on the *referenced* declaration's kind, not the enclosing command's. -/
+binder-name prefix depend on the _referenced_ declaration's kind, not the enclosing command's. -/
 private inductive WantedRefKind
   | proofWanted
   | defWanted
@@ -198,7 +198,7 @@ private def freshHypName (n : Name) (kind : WantedRefKind) : CommandElabM Name :
   liftCoreM <| Lean.mkFreshUserName (Name.mkSimple baseStr)
 
 /-- A non-class dependency of the referenced wanted that must be surfaced as a binder on the
-*enclosing* declaration (rather than quantified inside the reference's own binder, where it would
+_enclosing_ declaration (rather than quantified inside the reference's own binder, where it would
 be an unsolvable implicit), then threaded into the reference's application. -/
 private structure WantedDep where
   /-- The wanted declaration this dependency stands for; used to deduplicate against other
@@ -211,7 +211,7 @@ private structure WantedDep where
   binderType : TSyntax `term
   /-- Whether the surfaced binder is class-valued, so it becomes an instance binder `[…]` on the
   enclosing declaration (rather than implicit `{…}`). Only ever `true` for the leaf holes of a
-  *transparent* reference, where every hole — class-valued or not — must be threaded explicitly into
+  _transparent_ reference, where every hole — class-valued or not — must be threaded explicitly into
   the inlined application; the opaque path keeps class deps quantified inside the `.Val` binder. -/
   isClass : Bool := false
 
@@ -231,7 +231,7 @@ private structure WantedRefInfo where
   declaration and threaded into `nm`'s application. Empty unless `nm` was itself declared with a
   body (or other `❰…❱` references) introducing chained dependencies. -/
   deps : Array WantedDep := #[]
-  /-- For a *transparent* (derived) `nm`, the inlined replacement term: `nm` applied to its user
+  /-- For a _transparent_ (derived) `nm`, the inlined replacement term: `nm` applied to its user
   arguments and to all of its surfaced leaf-hole binders, η-abstracted over the user arguments so
   that `❰nm❱ x y` βι-reduces to `nm`'s body. When `some`, `rewriteRefs` splices this in directly and
   adds no `d_nm` binder (`nm` is not a hole); `binderType`/`isClass`/`kind` are then unused. -/
@@ -247,7 +247,7 @@ includes — the trailing ones, counted by `wantedArityExt`) are handled special
 ones stay quantified inside the reference's binder, so instance synth still discharges them at the
 use site.
 Non-class ones (a `def_wanted`/`theorem_wanted` `nm` referenced in its own body) would become
-*unsolvable* implicits if quantified — nothing constrains them, since the `.Val`/`.Stmt` accessor
+_unsolvable_ implicits if quantified — nothing constrains them, since the `.Val`/`.Stmt` accessor
 discards its argument — so instead they are returned as `deps`: the caller adds a matching binder
 to the enclosing declaration and threads it into `nm`'s application.
 
@@ -703,8 +703,8 @@ The syntax mirrors `theorem_wanted` but admits any `Sort` (not just `Prop`). It 
 including parametrised ones — `❰foo❱ x y` applies `foo`'s parameters. A body without any `❰…❱`
 reference is rejected with an actionable "Try this:" suggesting `def`.
 
-A **bodyless** `def_wanted` records an opaque placeholder of type `... → DefWanted type` (a hole). A
-`def_wanted` **with a body** is instead emitted as a genuine `@[reducible]` definition of type
+A *bodyless* `def_wanted` records an opaque placeholder of type `... → DefWanted type` (a hole). A
+`def_wanted` *with a body* is instead emitted as a genuine `@[reducible]` definition of type
 `... → DerivedWanted type` (carrying the body), so `❰foo❱` inlines it and is definitionally equal to
 its body — letting you derive honest accessors and data on top of opaque holes. The `DerivedWanted`
 wrapper keeps it from being used directly as a value of `type`; only `❰…❱` accesses it. Either
@@ -760,11 +760,11 @@ subsequent `theorem_wanted` / `def_wanted` / `instance_wanted` can use it via ty
 without an explicit `❰…❱` reference — matching the auto-availability of regular `instance`
 declarations.
 
-Inclusion is **on use** (like `variable [inst]`): a later declaration carries a `[d_…]` binder
+Inclusion is *on use* (like `variable [inst]`): a later declaration carries a `[d_…]` binder
 for an earlier `instance_wanted` only when its statement or body actually uses it. A declaration
 that does
 not need the instance does not carry it, so unrelated instances do not accumulate as a file grows.
-The registration is **module-scoped and order-sensitive**: only `instance_wanted`s declared earlier
+The registration is *module-scoped and order-sensitive*: only `instance_wanted`s declared earlier
 in the current file are candidates. Registrations persist across `section` / `namespace` boundaries
 within the file and are dropped at module boundaries (the placeholder defs are `private`, so
 nothing propagates to importers).

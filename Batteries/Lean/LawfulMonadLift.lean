@@ -26,7 +26,7 @@ instance : LawfulMonadLift (ST σ) (EST ε σ) where
 instance : LawfulMonadLift BaseIO (EIO ε) :=
   inferInstanceAs <| LawfulMonadLift (ST IO.RealWorld) (EST ε IO.RealWorld)
 
-/-! ### `EIO.adapt` simp lemmas -/
+/-! ## `EIO.adapt` simp lemmas -/
 
 @[simp] theorem EIO.adapt_pure (f : ε₁ → ε₂) (a : α) :
     EIO.adapt f (pure a : EIO ε₁ α) = (pure a : EIO ε₂ α) := by rfl
@@ -45,7 +45,7 @@ attribute [implicit_reducible] EIO
     EIO.adapt f (ma >>= g) = EIO.adapt f ma >>= fun a => EIO.adapt f (g a) := by
   simp only [EIO.bind_eq_EST_bind, EIO.adapt_EST_bind]
 
-/-! ### `StateRefT'.lift` simp lemmas -/
+/-! ## `StateRefT'.lift` simp lemmas -/
 
 @[simp] theorem StateRefT'.lift_pure [Monad m] (a : α) :
     (StateRefT'.lift (pure a) : StateRefT' ω σ m α) = pure a := by rfl
@@ -54,7 +54,7 @@ attribute [implicit_reducible] EIO
     (StateRefT'.lift (ma >>= f) : StateRefT' ω σ m β) =
       StateRefT'.lift ma >>= fun a => StateRefT'.lift (f a) := by rfl
 
-/-! ### `LawfulMonadLift IO CoreM` -/
+/-! ## `LawfulMonadLift IO CoreM` -/
 
 private theorem Core.run_liftIOCore (x : IO α) (r : Core.Context) :
     ReaderT.run (Core.liftIOCore x) r =
