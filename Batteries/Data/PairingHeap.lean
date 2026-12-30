@@ -464,7 +464,7 @@ Amortized `O(log n)`. Removes the smallest element from the heap, or `none` if t
 /-- `O(n)`. Convert the heap to an array in arbitrary order. -/
 @[inline] def toArrayUnordered (b : PairingHeap α le) : Array α := b.1.toArrayUnordered
 
-/-! ### Contents and minimum specifications -/
+/-! # Contents and minimum specifications -/
 
 theorem toListUnordered_empty : (empty : PairingHeap α le).toListUnordered = [] := by
   simp [empty, mkPairingHeap, toListUnordered]
