@@ -954,7 +954,7 @@ such that `(xs.toChunks n).join = xs`.
   | n, x :: xs => go n xs #[x] #[]
 where
   /-- Auxliary definition used to define `toChunks`.
-  `toChunks.go xs acc₁ acc₂` pushes elements into `acc₁` until it reaches size `n`,
+  `toChunks.go n xs acc₁ acc₂` pushes elements into `acc₁` until it reaches size `n`,
   then it pushes the resulting list to `acc₂` and continues until `xs` is exhausted. -/
   @[simp] go (n : Nat) : List α → Array α → Array (List α) → List (List α)
   | [], acc₁, acc₂ => acc₂.push acc₁.toList |>.toList
