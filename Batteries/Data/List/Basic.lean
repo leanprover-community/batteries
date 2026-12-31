@@ -680,6 +680,27 @@ def mapDiagM [Monad m] (f : α → α → m β) (l : List α) : m (List β) := g
     let acc ← xs.foldlM (·.push <$> f x ·) (acc.push b)
     go xs acc
 
+private theorem mapDiagM_go [Monad m] [LawfulMonad m] (f : α → α → m β) (l : List α)
+    (acc : Array β) : mapDiagM.go f l acc = (acc.toList ++ ·) <$> mapDiagM f l := by
+  unfold mapDiagM
+  induction l generalizing acc with
+  | nil => simp [mapDiagM.go]
+  | cons x xs ih =>
+    simp only [mapDiagM.go, foldlM_push_eq_append, LawfulMonad.bind_assoc,
+      LawfulMonad.pure_bind, _root_.map_bind]
+    congr; funext b; congr; funext bs
+    rw [ih, ih (_ ++ _)]
+    simp
+
+@[simp] theorem mapDiagM_nil [Monad m] (f : α → α → m β) : mapDiagM f [] = pure [] := by
+  simp [mapDiagM, mapDiagM.go]
+
+@[simp] theorem mapDiagM_cons [Monad m] [LawfulMonad m] (f : α → α → m β) (x : α) (xs : List α) :
+    mapDiagM f (x :: xs) =
+      (do return (← f x x) :: (← xs.mapM (f x)) ++ (← mapDiagM f xs)) := by
+  rw [mapDiagM, mapDiagM.go]
+  simp [foldlM_push_eq_append, mapDiagM_go]
+
 /--
 `forDiagM f l` calls `f` on all elements in the upper triangular part of `l × l`.
 That is, for each `e ∈ l`, it will run `f e e` and then `f e e'`
@@ -691,6 +712,15 @@ forDiagM f [1, 2, 3] = do f 1 1; f 1 2; f 1 3; f 2 2; f 2 3; f 3 3
 @[expose, simp] def forDiagM [Monad m] (f : α → α → m PUnit) : List α → m PUnit
   | [] => pure ⟨⟩
   | x :: xs => do f x x; xs.forM (f x); xs.forDiagM f
+
+theorem forDiagM_eq_mapDiagM [Monad m] [LawfulMonad m] (f : α → α → m PUnit) (l : List α) :
+    forDiagM f l = (fun _ => ⟨⟩) <$> mapDiagM f l := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    have h (l : List α) : l.forM (f x) = (fun _ => ⟨⟩) <$> l.mapM (f x) := by
+      induction l <;> simp_all
+    simp [ih, h]
 
 /-- `getRest l l₁` returns `some l₂` if `l = l₁ ++ l₂`.
   If `l₁` is not a prefix of `l`, returns `none` -/
