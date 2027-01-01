@@ -84,6 +84,48 @@ theorem get_extract_aux {a : ByteArray} {start stop} (h : i < (a.extract start s
     (a.extract start stop)[i] = a[start+i]'(get_extract_aux h) := by
   simp [getElem_eq_data_getElem]
 
+/-! ## toList -/
+
+theorem toList_eq_data_toList (a : ByteArray) : a.toList = a.data.toList := by
+  suffices ∀ i r, toList.loop a i r = r.reverse ++ a.data.toList.drop i by
+    simpa [toList] using this 0 []
+  intro i r
+  fun_induction ByteArray.toList.loop a i r with
+  | case1 i r h ih =>
+    rw [ih, List.drop_eq_getElem_cons (i := i) (by simpa using h)]
+    simp [get!, getElem!_pos a.data i h]
+  | case2 i r h => simpa using h
+
+@[simp] theorem length_toList (a : ByteArray) : a.toList.length = a.size := by
+  simp [toList_eq_data_toList]
+
+@[simp] theorem getElem_toList (a : ByteArray) (i : Nat) (h : i < a.toList.length) :
+    a.toList[i] = a[i]'(by simpa using h) := by
+  simp [toList_eq_data_toList, getElem_eq_data_getElem]
+
+@[simp] theorem toList_push (a : ByteArray) (x : UInt8) :
+    (a.push x).toList = a.toList ++ [x] := by
+  simp [toList_eq_data_toList]
+
+@[simp] theorem toList_append (a b : ByteArray) : (a ++ b).toList = a.toList ++ b.toList := by
+  simp [toList_eq_data_toList]
+
+@[simp] theorem _root_.List.toList_toByteArray (l : List UInt8) : l.toByteArray.toList = l := by
+  simp [toList_eq_data_toList]
+
+@[simp] theorem toByteArray_toList (a : ByteArray) : a.toList.toByteArray = a := by
+  simp [ByteArray.ext_iff, toList_eq_data_toList]
+
+@[simp] theorem toList_inj {a b : ByteArray} : a.toList = b.toList ↔ a = b := by
+  simp [ByteArray.ext_iff, toList_eq_data_toList]
+
+@[simp] theorem toList_eq_nil_iff {a : ByteArray} : a.toList = [] ↔ a = empty := by
+  simp [ByteArray.ext_iff, toList_eq_data_toList]
+
+@[simp] theorem toList_extract (a : ByteArray) (i j : Nat) :
+    (a.extract i j).toList = a.toList.extract i j := by
+  simp [toList_eq_data_toList]
+
 /-! ## ofFn -/
 
 /-- `ofFn f` with `f : Fin n → UInt8` returns the byte array whose `i`th element is `f i`. -/
@@ -110,6 +152,9 @@ theorem ofFn_succ (f : Fin (n+1) → UInt8) :
 
 @[simp] theorem getElem_ofFn (f : Fin n → UInt8) (i) (h : i < (ofFn f).size) :
     (ofFn f)[i] = f ⟨i, size_ofFn f ▸ h⟩ := get_ofFn f ⟨i, h⟩
+
+@[simp] theorem toList_ofFn (f : Fin n → UInt8) : (ofFn f).toList = List.ofFn f := by
+  simp [toList_eq_data_toList]
 
 /-! ## map/mapM -/
 
@@ -255,3 +300,7 @@ theorem mapM_eq_mk_mapM [Monad m] [LawfulMonad m] (a : ByteArray) (f : UInt8 →
     (ofFn f).map g = ofFn (g ∘ f) := by
   apply ByteArray.ext
   simp [Array.map_ofFn]
+
+@[simp] theorem toList_map (a : ByteArray) (f : UInt8 → UInt8) :
+    (a.map f).toList = a.toList.map f := by
+  simp [toList_eq_data_toList]
