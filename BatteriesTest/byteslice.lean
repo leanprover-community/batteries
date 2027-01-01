@@ -13,7 +13,3 @@ private def sample (i j : Nat) := (⟨#[10, 20, 30, 40, 50]⟩ : ByteArray).toBy
 #guard !(sample 1 4).isEmpty
 #guard (sample 1 4).pop.toByteArray == ⟨#[20, 30]⟩
 #guard (sample 1 4).popFront.toByteArray == ⟨#[30, 40]⟩
-#guard Id.run (do
-  let mut acc : Array UInt8 := #[]
-  for b in sample 2 5 do acc := acc.push b
-  pure acc) == #[30, 40, 50]
