@@ -11,7 +11,7 @@ import all Init.Data.Array.QSort.Basic
 # Correctness of `Array.qsort`
 
 We prove that `Array.qsort lt lo hi` permutes its input, leaves the array unchanged outside the
-range `lo..=hi`, and sorts that range whenever `lt` is asymmetric and `¬lt` is transitive.
+range `lo..=hi`, and sorts that range whenever `lt` is irreflexive and transitive.
 -/
 
 namespace Array
@@ -173,7 +173,7 @@ private theorem qsort_sort_spec (lt : α → α → Bool) (as : Vector α n) (lo
   | case3 => exact ⟨.refl _, .refl _⟩
 
 private theorem qsort_sort_sorted (lt : α → α → Bool) (asymm : ∀ a b, lt a b → ¬lt b a)
-    (trans : ∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c) (as : Vector α n) (lo hi : Nat)
+    (trans : ∀ a b c, lt a b → lt b c → lt a c) (as : Vector α n) (lo hi : Nat)
     (w : lo ≤ hi) (hlo : lo < n) (hhi : hi < n) :
     ∀ i j (hi_n : i < n) (hj_n : j < n), lo ≤ i → i < j → j ≤ hi →
       ¬lt (qsort.sort lt as lo hi w hlo hhi)[j] (qsort.sort lt as lo hi w hlo hhi)[i] := by
@@ -202,7 +202,7 @@ private theorem qsort_sort_sorted (lt : α → α → Bool) (asymm : ∀ a b, lt
     have hrj := hr j' hj'' (by lia) hj₂
     by_cases him' : i' = mid
     · subst him'; exact hrj
-    · exact trans _ _ _ hrj (asymm _ _ (hl i' hi'' hi₁ (by lia)))
+    · exact fun h => hrj (trans _ _ _ h (hl i' hi'' hi₁ (by lia)))
   | case3 as lo hi w hlo hhi h => intro i j _ _ _ _ _; lia
 
 public theorem qsort_perm {xs : Array α} {lt : α → α → Bool} {lo hi : Nat} :
@@ -238,14 +238,15 @@ public theorem getElem_qsort_of_lt_or_gt {xs : Array α} {lt : α → α → Boo
       simpa using e
 
 /--
-`Array.qsort lt lo hi` sorts the range `lo..=hi` of the array, as long as `lt` is asymmetric
-and its negation is transitive (`¬lt a b → ¬lt b c → ¬lt a c`).
+{lean}`xs.qsort lt lo hi` sorts the range `lo..=hi` of the array whenever {name}`lt` is irreflexive
+and transitive, i.e. a strict partial order.
 -/
-public theorem qsort_sorted {xs : Array α} {lt : α → α → Bool} {lo hi : Nat}
-    (asymm : ∀ a b, lt a b → ¬lt b a) (trans : ∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c)
+public theorem qsort_sorted_of_trans {xs : Array α} {lt : α → α → Bool} {lo hi : Nat}
+    (irrefl : ∀ a, ¬lt a a) (trans : ∀ a b c, lt a b → lt b c → lt a c)
     {i j : Nat} (hlo : lo ≤ i) (hij : i < j) (hj : j ≤ hi)
     (hj' : j < (xs.qsort lt lo hi).size) :
     ¬lt (xs.qsort lt lo hi)[j] (xs.qsort lt lo hi)[i] := by
+  have asymm : ∀ a b, lt a b → ¬lt b a := fun a b h h' => irrefl a (trans a b a h h')
   simp only [size_qsort] at hj'
   unfold qsort
   split
@@ -254,15 +255,45 @@ public theorem qsort_sorted {xs : Array α} {lt : α → α → Bool} {lo hi : N
     exact qsort_sort_sorted lt asymm trans _ _ _ _ _ _ i j (by lia) hj' (by lia) hij (by lia)
 
 /--
-The result of `Array.qsort` is sorted, as long as `lt` is asymmetric and its negation is
-transitive (`¬lt a b → ¬lt b c → ¬lt a c`).
+The result of {name}`Array.qsort` is sorted whenever {name}`lt` is irreflexive and transitive,
+i.e. a strict partial order.
 -/
-public theorem pairwise_qsort {xs : Array α} {lt : α → α → Bool}
-    (asymm : ∀ a b, lt a b → ¬lt b a) (trans : ∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c) :
+public theorem pairwise_qsort_of_trans {xs : Array α} {lt : α → α → Bool}
+    (irrefl : ∀ a, ¬lt a a) (trans : ∀ a b c, lt a b → lt b c → lt a c) :
     (xs.qsort lt).toList.Pairwise (fun a b => ¬lt b a) := by
   rw [List.pairwise_iff_getElem]
   intro i j hi hj hij
   simp only [Array.getElem_toList, Array.length_toList] at hj ⊢
-  exact qsort_sorted asymm trans (Nat.zero_le _) hij (by simp only [size_qsort] at hj; lia) hj
+  exact qsort_sorted_of_trans irrefl trans (Nat.zero_le _) hij
+    (by simp only [size_qsort] at hj; lia) hj
+
+private theorem trans_of_asymm_of_trans_not {lt : α → α → Bool}
+    (asymm : ∀ a b, lt a b → ¬lt b a) (trans : ∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c)
+    (a b c : α) (hab : lt a b) (hbc : lt b c) : lt a c :=
+  Decidable.byContradiction fun hac => trans a c b hac (asymm b c hbc) hab
+
+/--
+{lean}`xs.qsort lt lo hi` sorts the range `lo..=hi` of the array, as long as {name}`lt` is
+asymmetric and its negation is transitive ({lean}`∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c`), i.e. a
+strict weak order. See {name}`qsort_sorted_of_trans` for a version which only needs a strict
+partial order.
+-/
+public theorem qsort_sorted {xs : Array α} {lt : α → α → Bool} {lo hi : Nat}
+    (asymm : ∀ a b, lt a b → ¬lt b a) (trans : ∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c)
+    {i j : Nat} (hlo : lo ≤ i) (hij : i < j) (hj : j ≤ hi)
+    (hj' : j < (xs.qsort lt lo hi).size) :
+    ¬lt (xs.qsort lt lo hi)[j] (xs.qsort lt lo hi)[i] :=
+  qsort_sorted_of_trans (fun a h => asymm a a h h) (trans_of_asymm_of_trans_not asymm trans)
+    hlo hij hj hj'
+
+/--
+The result of {name}`Array.qsort` is sorted, as long as {name}`lt` is asymmetric and its negation is
+transitive ({lean}`∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c`), i.e. a strict weak order.
+See {name}`pairwise_qsort_of_trans` for a version which only needs a strict partial order.
+-/
+public theorem pairwise_qsort {xs : Array α} {lt : α → α → Bool}
+    (asymm : ∀ a b, lt a b → ¬lt b a) (trans : ∀ a b c, ¬lt a b → ¬lt b c → ¬lt a c) :
+    (xs.qsort lt).toList.Pairwise (fun a b => ¬lt b a) :=
+  pairwise_qsort_of_trans (fun a h => asymm a a h h) (trans_of_asymm_of_trans_not asymm trans)
 
 end Array
