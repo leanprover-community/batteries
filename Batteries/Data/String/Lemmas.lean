@@ -31,9 +31,6 @@ theorem lt_antisymm {s₁ s₂ : String} (h₁ : ¬s₁ < s₂) (h₂ : ¬s₂ <
   simp [Std.not_lt] at h₁ h₂
   exact String.le_antisymm h₂ h₁
 
-instance : Std.LawfulLTOrd String where
-  eq_lt_iff_lt := Std.compare_eq_lt
-
 theorem Pos.Raw.offsetBy_eq {p q : Pos.Raw} : p.offsetBy q = ⟨q.byteIdx + p.byteIdx⟩ := by
   ext
   simp

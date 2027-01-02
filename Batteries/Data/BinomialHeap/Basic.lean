@@ -390,7 +390,7 @@ theorem Heap.WF.merge' (h₁ : s₁.WF le n) (h₂ : s₂.WF le n) :
     have : n.WF le a (r₁+1) := by
       unfold combine at eq; split at eq <;> cases eq <;> rename_i h
       · exact ⟨r₁, rfl, h, hn₂, hn₁⟩
-      · exact ⟨r₁, rfl, TotalBLE.total.resolve_left h, hn₁, hn₂⟩
+      · exact ⟨r₁, rfl, TotalBLE.le_swap_of_not_le h, hn₁, hn₂⟩
     simp only; split <;> split <;> rename_i hl₁ hl₂
     · exact ⟨⟨Nat.le_succ_of_le hr₁, this,
         (merge' (ht₁.of_rankGT hl₁) (ht₂.of_rankGT hl₂)).1⟩,

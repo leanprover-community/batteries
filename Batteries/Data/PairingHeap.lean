@@ -237,7 +237,7 @@ theorem Heap.WF.merge_node (h₁ : NodeWF le a₁ c₁) (h₂ : NodeWF le a₂ c
   unfold merge; dsimp
   split <;> rename_i h
   · exact node ⟨fun [_] => h, h₂, h₁⟩
-  · exact node ⟨fun [_] => TotalBLE.total.resolve_left h, h₁, h₂⟩
+  · exact node ⟨fun [_] => TotalBLE.le_swap_of_not_le h, h₁, h₂⟩
 
 theorem Heap.WF.merge (h₁ : s₁.WF le) (h₂ : s₂.WF le) :
     (merge le s₁ s₂).WF le :=
