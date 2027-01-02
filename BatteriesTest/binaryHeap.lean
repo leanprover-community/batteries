@@ -93,3 +93,47 @@ example (v : Vector Nat n) : v.toBinaryHeap.WF := Vector.toBinaryHeap_wf
 example (h : BinaryHeap Nat) : h.toSortedArray.Perm h.arr := h.toSortedArray_perm
 example (h : BinaryHeap Nat) (hwf : h.WF) (x : Nat) : (h.insert x).WF := BinaryHeap.insert_wf hwf
 example (h : BinaryHeap Nat) (hwf : h.WF) : h.popMax.WF := BinaryHeap.popMax_wf hwf
+
+/-! ### Larger sizes, edge sizes, and non-antisymmetric `Ord` tie-breaking -/
+
+#guard (pseudoRandom 2000).heapSort == (pseudoRandom 2000).qsort (· < ·)
+#guard (pseudoRandom 2000).toBinaryHeap.toSortedArray == (pseudoRandom 2000).qsort (· > ·)
+#guard ((pseudoRandom 500).heapSort).size == 500
+#guard (#["z", "m", "a", "b", "a", "k", "c", "d", "e", "f"].heapSort) ==
+  #["a", "a", "b", "c", "d", "e", "f", "k", "m", "z"]
+
+/-- Check that draining a heap by `extractMax` produces the same sequence as `toSortedArray`. -/
+def drainAll (h : BinaryHeap Nat) : Array Nat := Id.run do
+  let mut cur := h
+  let mut out := #[]
+  repeat do
+    match cur.extractMax with
+    | (none, _) => break
+    | (some x, next) =>
+      out := out.push x
+      cur := next
+  return out
+
+#guard drainAll (BinaryHeap.empty : BinaryHeap Nat) == #[]
+#guard drainAll (BinaryHeap.singleton 42) == #[42]
+#guard drainAll ((pseudoRandom 300).toBinaryHeap) == (pseudoRandom 300).qsort (· > ·)
+#guard drainAll (#[5, 4, 3, 2, 1].toBinaryHeap) == #[5, 4, 3, 2, 1]
+#guard drainAll (#[1, 2, 3, 4, 5].toBinaryHeap) == #[5, 4, 3, 2, 1]
+#guard drainAll (Array.replicate 30 7 |>.toBinaryHeap) == Array.replicate 30 7
+
+-- Check edge sizes 0..25 for both `heapSort` and `toSortedArray`
+#guard (List.range 26).all fun n =>
+  let a := (pseudoRandom n).map (· % 7)
+  a.heapSort == a.qsort (· < ·) && a.toBinaryHeap.toSortedArray == a.qsort (· > ·)
+
+-- Check non-antisymmetric `Ord`: `heapSort` preserves exact tie-breaking of
+-- `inst.opposite; a.toBinaryHeap.toSortedArray`.
+#guard
+  letI : Ord (Nat × Nat) := ⟨fun p q => compare p.1 q.1⟩
+  let a : Array (Nat × Nat) := #[(2, 1), (1, 10), (2, 2), (1, 20), (1, 30), (3, 0), (2, 3)]
+  let sortedAsc := a.heapSort
+  let refAsc :=
+    letI : Ord (Nat × Nat) := (inferInstance : Ord (Nat × Nat)).opposite
+    a.toBinaryHeap.toSortedArray
+  sortedAsc == refAsc &&
+    sortedAsc == #[(1, 10), (1, 20), (1, 30), (2, 3), (2, 1), (2, 2), (3, 0)]
