@@ -56,6 +56,18 @@ abbrev encodeUnit : Unit → Fin 1 := encodePUnit
 @[simp] theorem decodePUnit_encodePUnit : (x : PUnit) → decodePUnit (encodePUnit x) = x
   | .unit => rfl
 
+theorem encodeUnit_decodeUnit (x : Fin 1) : encodeUnit (decodeUnit x) = x :=
+  encodePUnit_decodePUnit x
+
+theorem decodeUnit_encodeUnit (x : Unit) : decodeUnit (encodeUnit x) = x :=
+  decodePUnit_encodePUnit x
+
+theorem encodeUnit_eq (x : Unit) : encodeUnit x = 0 := by
+  cases x; rfl
+
+theorem decodeUnit_eq (x : Fin 1) : decodeUnit x = () := by
+  cases x; rfl
+
 /-- Encode `Bool` into `Fin 2`. -/
 def encodeBool : Bool → Fin 2
   | false => 0
