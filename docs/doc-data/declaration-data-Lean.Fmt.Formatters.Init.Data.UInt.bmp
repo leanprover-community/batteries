@@ -1,0 +1,1 @@
+{"declarations":[],"imports":["Lean.Fmt.Formatters.Init.Data.UInt.Bitwise","Lean.Fmt.Formatters.Init.Data.UInt.Decidable","Lean.Fmt.Formatters.Init.Data.UInt.Lemmas"],"instances":[],"name":"Lean.Fmt.Formatters.Init.Data.UInt"}

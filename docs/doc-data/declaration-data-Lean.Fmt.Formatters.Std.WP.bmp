@@ -1,0 +1,1 @@
+{"declarations":[],"imports":["Lean.Fmt.Formatters.Std.WP.EStack","Lean.Fmt.Formatters.Std.WP.Tactic","Lean.Fmt.Formatters.Std.WP.Triple"],"instances":[],"name":"Lean.Fmt.Formatters.Std.WP"}

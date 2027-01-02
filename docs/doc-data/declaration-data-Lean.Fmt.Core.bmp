@@ -1,0 +1,1 @@
+{"declarations":[],"imports":["Lean.Fmt.Core.Basic","Lean.Fmt.Core.Formatter","Lean.Fmt.Core.LawfulCost"],"instances":[],"name":"Lean.Fmt.Core"}
