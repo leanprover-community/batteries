@@ -662,6 +662,237 @@ rotate [0, 1, 2, 3, 4, 5] 2 = [2, 3, 4, 5, 0, 1]
   | l, 0 => l
   | a :: l, n+1 => rotate' (l ++ [a]) n
 
+theorem length_rotate' (l : List α) (n : Nat) : (l.rotate' n).length = l.length := by
+  induction n generalizing l with
+  | zero => cases l <;> simp
+  | succ n ih =>
+    cases l with
+    | nil => simp
+    | cons a l =>
+      rw [rotate', ih]
+      simp
+
+theorem mem_rotate' {a : α} {l : List α} {n : Nat} : a ∈ l.rotate' n ↔ a ∈ l := by
+  induction n generalizing l with
+  | zero => cases l <;> simp
+  | succ n ih =>
+    cases l with
+    | nil => simp
+    | cons b l =>
+      rw [rotate', ih]
+      simp only [mem_append, mem_cons, not_mem_nil, or_false]
+      exact or_comm
+
+theorem rotate'_add (l : List α) (m n : Nat) : l.rotate' (m + n) = (l.rotate' m).rotate' n := by
+  induction m generalizing l with
+  | zero =>
+    cases l <;> simp
+  | succ m ih =>
+    cases l with
+    | nil => simp
+    | cons a l =>
+      rw [Nat.add_right_comm, rotate', rotate', ih]
+
+private theorem rotate'_eq_drop_append_take_of_le (n : Nat) (l : List α) (h : n ≤ l.length) :
+    l.rotate' n = l.drop n ++ l.take n := by
+  induction n generalizing l with
+  | zero => cases l <;> simp
+  | succ n ih =>
+    cases l with
+    | nil => simp at h
+    | cons a l =>
+      have h' : n ≤ l.length := by simp at h; omega
+      have h'' : n ≤ (l ++ [a]).length := by simp; omega
+      rw [rotate', ih (l ++ [a]) h'']
+      simp only [drop_succ_cons, take_succ_cons, drop_append_of_le_length h',
+        take_append_of_le_length h', List.append_assoc, singleton_append]
+
+theorem rotate_eq_drop_append_take (l : List α) (n : Nat) :
+    l.rotate n = l.drop (n % l.length) ++ l.take (n % l.length) := by
+  simp [rotate, splitAt_eq]
+
+theorem rotate'_length_mul (l : List α) (k : Nat) : l.rotate' (l.length * k) = l := by
+  induction k with
+  | zero =>
+    cases l <;> simp
+  | succ k ih =>
+    have h0 : l.rotate' l.length = l := by
+      rw [rotate'_eq_drop_append_take_of_le l.length l (Nat.le_refl _),
+        drop_length, take_length, nil_append]
+    rw [Nat.mul_succ, Nat.add_comm, rotate'_add, h0, ih]
+
+theorem rotate'_mod (l : List α) (n : Nat) : l.rotate' (n % l.length) = l.rotate' n := by
+  have h := (rotate'_length_mul (l.rotate' (n % l.length)) (n / l.length)).symm
+  rw [length_rotate'] at h
+  calc l.rotate' (n % l.length)
+      = (l.rotate' (n % l.length)).rotate' (l.length * (n / l.length)) := h
+    _ = l.rotate' (n % l.length + l.length * (n / l.length)) := (rotate'_add _ _ _).symm
+    _ = l.rotate' n := by rw [Nat.add_comm, Nat.div_add_mod]
+
+theorem rotate_eq_rotate' (l : List α) (n : Nat) : l.rotate n = l.rotate' n := by
+  cases l with
+  | nil => rw [rotate_eq_drop_append_take]; simp
+  | cons a l =>
+    have hle : n % (a :: l).length ≤ (a :: l).length :=
+      Nat.le_of_lt (Nat.mod_lt n (Nat.succ_pos _))
+    rw [rotate_eq_drop_append_take, ← rotate'_eq_drop_append_take_of_le _ _ hle, rotate'_mod]
+
+theorem rotate'_eq_drop_append_take (n : Nat) (l : List α) :
+    l.rotate' n = l.drop (n % l.length) ++ l.take (n % l.length) := by
+  rw [← rotate_eq_rotate', rotate_eq_drop_append_take]
+
+@[simp] theorem length_rotate (l : List α) (n : Nat) : (l.rotate n).length = l.length := by
+  rw [rotate_eq_rotate', length_rotate']
+
+@[simp] theorem mem_rotate {a : α} {l : List α} {n : Nat} : a ∈ l.rotate n ↔ a ∈ l := by
+  rw [rotate_eq_rotate', mem_rotate']
+
+@[simp] theorem rotate_zero (l : List α) : l.rotate 0 = l := by
+  rw [rotate_eq_rotate']
+  cases l <;> simp
+
+@[simp] theorem rotate_nil (n : Nat) : ([] : List α).rotate n = [] := by
+  rw [rotate_eq_rotate']
+  simp
+
+theorem rotate_mod (l : List α) (n : Nat) : l.rotate (n % l.length) = l.rotate n := by
+  rw [rotate_eq_rotate', rotate_eq_rotate', rotate'_mod]
+
+@[simp] theorem rotate_length_mul (l : List α) (k : Nat) : l.rotate (l.length * k) = l := by
+  rw [rotate_eq_rotate', rotate'_length_mul]
+
+theorem rotate_rotate (l : List α) (m n : Nat) : (l.rotate m).rotate n = l.rotate (m + n) := by
+  rw [rotate_eq_rotate', rotate_eq_rotate', rotate_eq_rotate', rotate'_add]
+
+theorem rotate_add (l : List α) (m n : Nat) : l.rotate (m + n) = (l.rotate m).rotate n :=
+  (rotate_rotate l m n).symm
+
+theorem rotate_append_length_eq (l l' : List α) : (l ++ l').rotate l.length = l' ++ l := by
+  rw [rotate_eq_drop_append_take]
+  by_cases hl' : 0 < l'.length
+  · rw [length_append, Nat.mod_eq_of_lt (by omega),
+      drop_append_of_le_length (Nat.le_refl _), take_append_of_le_length (Nat.le_refl _),
+      drop_length, take_length, nil_append]
+  · have hl'0 : l' = [] := eq_nil_of_length_eq_zero (Nat.eq_zero_of_not_pos hl')
+    subst hl'0
+    simp [Nat.mod_self]
+
+@[simp] theorem getElem_rotate (l : List α) (n i : Nat) (h : i < (l.rotate n).length) :
+    (l.rotate n)[i] = l[(i + n) % l.length]'(by
+      rw [length_rotate] at h
+      exact Nat.mod_lt (i + n) (Nat.zero_lt_of_lt h)) := by
+  have hi : i < l.length := by simpa [length_rotate] using h
+  cases l with
+  | nil => simp at hi
+  | cons a l =>
+    have hnk : n % (a :: l).length < (a :: l).length := Nat.mod_lt n (Nat.succ_pos _)
+    simp only [rotate_eq_drop_append_take, getElem_append]
+    have hlen : ((a :: l).drop (n % (a :: l).length)).length =
+        (a :: l).length - n % (a :: l).length := length_drop
+    split
+    · next hlt =>
+      rw [getElem_drop]
+      congr 1
+      have hlt2 : n % (a :: l).length + i < (a :: l).length := by
+        rw [hlen] at hlt; omega
+      have hmod : (i + n) % (a :: l).length = n % (a :: l).length + i := by
+        rw [Nat.add_comm i n, ← Nat.mod_add_mod, Nat.mod_eq_of_lt hlt2]
+      exact hmod.symm
+    · next hge =>
+      rw [getElem_take]
+      congr 1
+      have hge2 : (a :: l).length - n % (a :: l).length ≤ i := by
+        rw [hlen] at hge; omega
+      have hlt2 : i - ((a :: l).length - n % (a :: l).length) < (a :: l).length := by omega
+      have hmod : (i + n) % (a :: l).length = i - ((a :: l).length - n % (a :: l).length) := by
+        rw [Nat.add_comm i n, ← Nat.mod_add_mod]
+        have h1 : n % (a :: l).length + i =
+            (a :: l).length + (i - ((a :: l).length - n % (a :: l).length)) := by omega
+        rw [h1, Nat.add_mod_left, Nat.mod_eq_of_lt hlt2]
+      rw [hlen]
+      exact hmod.symm
+
+@[simp] theorem getElem?_rotate (l : List α) (n i : Nat) :
+    (l.rotate n)[i]? = if i < l.length then l[(i + n) % l.length]? else none := by
+  by_cases h : i < l.length
+  · rw [getElem?_eq_getElem (by simpa [length_rotate] using h), getElem_rotate,
+      getElem?_eq_getElem (Nat.mod_lt (i + n) (Nat.zero_lt_of_lt h))]
+    simp [h]
+  · rw [getElem?_eq_none (by simpa [length_rotate] using Nat.le_of_not_lt h)]
+    simp [h]
+
+@[simp] theorem rotate_replicate (n k : Nat) (a : α) :
+    (replicate n a).rotate k = replicate n a := by
+  apply ext_getElem
+  · simp
+  · intro i h₁ h₂
+    simp [length_replicate]
+
+theorem rotate_perm (l : List α) (n : Nat) : (l.rotate n).Perm l := by
+  rw [rotate_eq_drop_append_take]
+  exact perm_append_comm.trans (by rw [take_append_drop])
+
+@[simp] theorem nodup_rotate {l : List α} {n : Nat} : (l.rotate n).Nodup ↔ l.Nodup :=
+  (rotate_perm l n).nodup_iff
+
+theorem Nodup.rotate_eq_iff {l : List α} (h : l.Nodup) (hl : 0 < l.length) {m n : Nat} :
+    l.rotate m = l.rotate n ↔ m % l.length = n % l.length := by
+  constructor
+  · intro heq
+    rw [← rotate_mod l m, ← rotate_mod l n] at heq
+    have hm : m % l.length < l.length := Nat.mod_lt m hl
+    have hn : n % l.length < l.length := Nat.mod_lt n hl
+    let m' := m % l.length
+    let n' := n % l.length
+    let i := (l.length - m') % l.length
+    have hi : i < l.length := Nat.mod_lt _ hl
+    have hget := congrArg (fun xs => xs[i]?) heq
+    simp only [getElem?_rotate, hi, ↓reduceIte] at hget
+    have hlt1 : (i + m') % l.length < l.length := Nat.mod_lt _ hl
+    have hlt2 : (i + n') % l.length < l.length := Nat.mod_lt _ hl
+    rw [getElem?_eq_getElem hlt1, getElem?_eq_getElem hlt2] at hget
+    have hget' : l[(i + m') % l.length] = l[(i + n') % l.length] := Option.some.inj hget
+    have hinj : (i + m') % l.length = (i + n') % l.length := by
+      have hpw := pairwise_iff_getElem.mp h
+      rcases Nat.lt_trichotomy
+          ((i + m') % l.length) ((i + n') % l.length) with hlt' | heq' | hgt'
+      · exact absurd hget' (hpw _ _ hlt1 hlt2 hlt')
+      · exact heq'
+      · exact absurd hget'.symm (hpw _ _ hlt2 hlt1 hgt')
+    have h1 : (i + m') % l.length = 0 := by
+      dsimp only [i]
+      by_cases hm0 : m' = 0
+      · rw [hm0, Nat.sub_zero, Nat.mod_self, Nat.zero_add, Nat.zero_mod]
+      · have hlt : l.length - m' < l.length := by omega
+        rw [Nat.mod_eq_of_lt hlt, Nat.sub_add_cancel (Nat.le_of_lt hm), Nat.mod_self]
+    rw [h1] at hinj
+    have h2 : n' = m' := by
+      dsimp only [i] at hinj
+      by_cases hm0 : m' = 0
+      · rw [hm0, Nat.sub_zero, Nat.mod_self, Nat.zero_add, Nat.mod_mod] at hinj
+        rw [hm0]
+        exact hinj.symm
+      · have hlt : l.length - m' < l.length := by omega
+        rw [Nat.mod_eq_of_lt hlt] at hinj
+        by_cases hle : m' ≤ n'
+        · have heq' : l.length - m' + n' = l.length + (n' - m') := by omega
+          rw [heq', Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)] at hinj
+          omega
+        · have hsum_lt : n' + (l.length - m') < l.length := by omega
+          have heq' : l.length - m' + n' = n' + (l.length - m') := by omega
+          rw [heq', Nat.add_mod, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hlt,
+            Nat.mod_eq_of_lt hsum_lt] at hinj
+          omega
+    exact h2.symm
+  · intro hmod
+    rw [← rotate_mod l m, ← rotate_mod l n, hmod]
+
+theorem Nodup.rotate_eq_self_iff {l : List α} (h : l.Nodup) (hl : 0 < l.length) {n : Nat} :
+    l.rotate n = l ↔ n % l.length = 0 := by
+  have h1 : l.rotate n = l.rotate 0 ↔ n % l.length = 0 % l.length := h.rotate_eq_iff hl
+  rw [rotate_zero, Nat.zero_mod] at h1
+  exact h1
+
 /--
 `mapDiagM f l` calls `f` on all elements in the upper triangular part of `l × l`.
 That is, for each `e ∈ l`, it will run `f e e` and then `f e e'`
