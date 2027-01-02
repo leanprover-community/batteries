@@ -7,6 +7,7 @@ module
 
 public import Batteries.Data.Array.Basic
 public import Batteries.Data.Vector.Basic
+import all Init.Data.Array.Basic -- for unfolding `Array.allDiff`
 import Batteries.Data.Array.Lemmas
 import Batteries.Data.Array.Scan
 
@@ -31,6 +32,97 @@ theorem toArray_injective : ∀ {v w : Vector α n}, v.toArray = w.toArray → v
 
 @[simp] theorem uget_mk (a : Array α) (h : a.size = n) (i) (hi : i.toNat < n) :
     (Vector.mk a h).uget i hi = a.uget i (by simp [h, hi]) := rfl
+
+/-! ## uset lemmas -/
+
+/-- Converting a vector to an array commutes with `uset`. -/
+theorem toArray_uset (xs : Vector α n) (i : USize) (v : α) (h : i.toNat < n) :
+    (xs.uset i v h).toArray = xs.toArray.uset i v (by rwa [size_toArray]) := rfl
+
+/-! ## allDiff lemmas -/
+
+-- proof-specific: The inner allDiff loop compares one element with its predecessors.
+private theorem array_allDiffAuxAux_eq_true [BEq α] (as : Array α) (a : α)
+    (i : Nat) (hi : i < as.size) :
+    Array.allDiffAuxAux as a i hi = true ↔
+      ∀ (j : Nat) (hj : j < i), (a == as[j]'(Nat.lt_trans hj hi)) = false := by
+  induction i with
+  | zero => simp [Array.allDiffAuxAux]
+  | succ i ih =>
+    have hi' : i < as.size := Nat.lt_trans (Nat.lt_succ_self i) hi
+    rw [Array.allDiffAuxAux, Bool.and_eq_true, bne, Bool.not_eq_true', ih hi']
+    constructor
+    · rintro ⟨h1, h2⟩ j hj
+      by_cases hji : j = i
+      · subst hji; exact h1
+      · exact h2 j (by omega)
+    · intro h
+      exact ⟨h i (Nat.lt_succ_self i), fun j hj => h j (Nat.lt_succ_of_lt hj)⟩
+
+-- proof-specific: The outer allDiff loop tests the pairs whose later index is at least i.
+private theorem array_allDiffAux_eq_true [BEq α] (as : Array α)
+    (k i : Nat) (hk : as.size - i = k) :
+    Array.allDiffAux as i = true ↔
+      ∀ (j m : Nat) (hj : j < as.size) (hm : m < as.size),
+        i ≤ m → j < m → (as[m] == as[j]) = false := by
+  induction k generalizing i with
+  | zero =>
+    rw [Array.allDiffAux]
+    have hge : ¬ i < as.size := by omega
+    simp only [hge, ↓reduceDIte, true_iff]
+    intro j m _ hm him _
+    omega
+  | succ k ih =>
+    rw [Array.allDiffAux]
+    have hlt : i < as.size := by omega
+    simp only [hlt, ↓reduceDIte, Bool.and_eq_true]
+    rw [array_allDiffAuxAux_eq_true as as[i] i hlt, ih (i + 1) (by omega)]
+    constructor
+    · rintro ⟨h1, h2⟩ j m hj hm him hjm
+      by_cases hmi : m = i
+      · subst hmi; exact h1 j hjm
+      · exact h2 j m hj hm (by omega) hjm
+    · intro h
+      exact ⟨fun j hj => h j i (Nat.lt_trans hj hlt) hlt (Nat.le_refl i) hj,
+        fun j m hj hm him hjm => h j m hj hm (by omega) hjm⟩
+
+/-- A vector and its underlying array have the same `allDiff` result. -/
+theorem allDiff_eq_toArray_allDiff [BEq α] (as : Vector α n) :
+    as.allDiff = as.toArray.allDiff := rfl
+
+/-- `allDiff` succeeds exactly when each element compares unequal to every earlier one. -/
+theorem allDiff_eq_true_iff_getElem [BEq α] (as : Vector α n) :
+    as.allDiff = true ↔
+      ∀ (i j : Nat) (hi : i < n) (hj : j < n), i < j → (as[j] == as[i]) = false := by
+  rw [allDiff_eq_toArray_allDiff, Array.allDiff,
+    array_allDiffAux_eq_true as.toArray as.toArray.size 0 (Nat.sub_zero _)]
+  simp only [Nat.zero_le, true_implies, size_toArray, getElem_toArray]
+
+/-- `allDiff` tests pairwise inequality on the list, comparing later elements first. -/
+theorem allDiff_eq_true_iff_pairwise [BEq α] (as : Vector α n) :
+    as.allDiff = true ↔ as.toList.Pairwise (fun a b => (b == a) = false) := by
+  rw [allDiff_eq_true_iff_getElem, List.pairwise_iff_getElem]
+  simp only [length_toList, getElem_toList]
+
+/-- With lawful equality, `allDiff` succeeds exactly when the list has no duplicates. -/
+@[simp]
+theorem allDiff_eq_true_iff_nodup [BEq α] [LawfulBEq α] (as : Vector α n) :
+    as.allDiff = true ↔ as.toList.Nodup := by
+  rw [allDiff_eq_true_iff_pairwise, List.Nodup, List.pairwise_iff_getElem,
+    List.pairwise_iff_getElem]
+  simp [beq_eq_false_iff_ne, ne_comm]
+
+/-- With lawful equality, `allDiff` fails exactly when the list contains a duplicate. -/
+theorem allDiff_eq_false_iff_not_nodup [BEq α] [LawfulBEq α] (as : Vector α n) :
+    as.allDiff = false ↔ ¬ as.toList.Nodup := by
+  rw [← Bool.not_eq_true, allDiff_eq_true_iff_nodup]
+
+/-- The empty vector has pairwise distinct elements. -/
+@[simp]
+theorem allDiff_empty [BEq α] : (#v[] : Vector α 0).allDiff = true := by
+  rw [allDiff_eq_true_iff_getElem]
+  intro i _ hi
+  omega
 
 /-! ## back lemmas -/
 
