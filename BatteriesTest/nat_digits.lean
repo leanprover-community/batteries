@@ -57,3 +57,21 @@ open Nat
 #guard ofFinDigits (toFinDigitsFixed (3 ^ 20000) 10 3000) == 3 ^ 20000 % 10 ^ 3000
 #guard toFinDigits (2 ^ 3000 - 1) 2 == List.replicate 3000 1
 #guard (toFinDigits (7 ^ 3000) 10).map Fin.val == (Nat.toDigits 10 (7 ^ 3000)).map (·.toNat - 48)
+
+-- Large inputs exercising divide-and-conquer paths for `Rev` variants, base 2, and large bases
+#guard toFinDigitsRev (2 ^ 3000 - 1) 2 == List.replicate 3000 1
+#guard toFinDigitsRev (10 ^ 5000) 10 == (toFinDigits (10 ^ 5000) 10).reverse
+#guard toFinDigitsFixedRev (3 ^ 20000) 10 3000 == (toFinDigitsFixed (3 ^ 20000) 10 3000).reverse
+#guard toFinDigitsFixedRev (2 ^ 5000 - 1) 2 5000 == List.replicate 5000 1
+#guard ofFinDigitsRev (List.replicate 3000 (1 : Fin 2)) == 2 ^ 3000 - 1
+#guard ofFinDigitsRev (toFinDigitsRev (3 ^ 20000) 7) == 3 ^ 20000
+#guard ofFinDigitsRev (toFinDigitsRev (10 ^ 5000 - 1) 10) == 10 ^ 5000 - 1
+#guard ofFinDigitsRev (toFinDigitsFixedRev (3 ^ 20000) 10 3000) == 3 ^ 20000 % 10 ^ 3000
+#guard ofFinDigits (List.replicate 2000 (1 : Fin 2)) == 2 ^ 2000 - 1
+#guard ofFinDigits (List.replicate 2000 (0 : Fin 1)) == 0
+#guard ofFinDigitsRev (List.replicate 2000 (0 : Fin 1)) == 0
+#guard toFinDigitsRev (3 ^ 5000) 10 == (toFinDigits (3 ^ 5000) 10).reverse
+#guard toFinDigitsRev (1000000007 ^ 200 - 1) 1000000007 == List.replicate 200 1000000006
+#guard toFinDigitsFixedRev (1000000007 ^ 200 - 1) 1000000007 200 == List.replicate 200 1000000006
+#guard ofFinDigitsRev (List.replicate 200 (1000000006 : Fin 1000000007)) == 1000000007 ^ 200 - 1
+
